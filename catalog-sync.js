@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const gitHubSource = "https://raw.githubusercontent.com/Forres-creator/sladko-i-tochka-preview/main/";
+  const gitHubSource = "https://raw.githubusercontent.com/Forres-creator/sladko-i-tochka-preview/refs/heads/main/";
   const base = window.catalogProducts;
   if (!Array.isArray(base)) return;
   const knownCategories = new Set(window.catalogCategories.map(category => category.id));
@@ -13,7 +13,12 @@
   async function fetchState(url) {
     const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(3000) });
     if (!response.ok) throw new Error("Catalog is temporarily unavailable");
-    return response.json();
+    const state = await response.json();
+    if (!Array.isArray(state.products) || typeof state.version !== "string" ||
+        typeof state.publishedAt !== "string" || !Number.isFinite(Date.parse(state.publishedAt))) {
+      throw new Error("Invalid catalog state");
+    }
+    return state;
   }
 
   async function refresh() {
@@ -21,10 +26,14 @@
     checking = true;
     try {
       const statePath = `catalog-state.json?t=${Date.now()}`;
-      const state = await fetchState(`${gitHubSource}${statePath}`)
-        .catch(() => fetchState(statePath));
-      if (!Array.isArray(state.products) || typeof state.publishedAt !== "string" ||
-          state.version === version || state.publishedAt < publishedAt) return;
+      const responses = await Promise.allSettled([fetchState(`${gitHubSource}${statePath}`), fetchState(statePath)]);
+      const state = responses.reduce((latest, result) => {
+        if (result.status !== "fulfilled") return latest;
+        return !latest || result.value.publishedAt > latest.publishedAt ? result.value : latest;
+      }, null);
+      if (!state || state.publishedAt < publishedAt) return;
+      publishedAt = state.publishedAt;
+      if (state.version === version) return;
 
       const products = new Map(base.map(product => [product.id, product]));
       for (const update of state.products) {
@@ -42,7 +51,6 @@
         products.set(update.id, product);
       }
       version = state.version;
-      publishedAt = state.publishedAt;
       const currentProducts = [...products.values()];
       if (resolveInitialCatalog) {
         resolveInitialCatalog(currentProducts);

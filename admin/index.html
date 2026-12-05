@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Демо админки — Сладко и точка</title>
+  <link rel="icon" href="../assets/brand.jpg">
+  <link rel="stylesheet" href="style.css">
+  <meta name="robots" content="noindex, nofollow">
+  <script src="../categories.js" defer></script>
+  <script src="../catalog.js" defer></script>
+  <script src="demo.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body data-admin-demo="true">
+  <p id="demo-error" class="error" role="alert" hidden></p>
+  <div id="dashboard" class="dashboard" hidden>
+    <aside class="sidebar">
+      <a class="brand" href="./" aria-label="Сладко и точка, панель управления"><img src="../assets/brand.jpg" width="40" height="40" alt=""><span>сладко<br>и точка<span class="brand-dot">.</span></span></a>
+      <nav aria-label="Разделы управления">
+        <button id="products-tab" type="button" aria-controls="products-panel" aria-current="page">Товары</button>
+        <button id="orders-tab" type="button" aria-controls="orders-panel">Заказы <span id="new-order-count" class="nav-count" hidden></span></button>
+      </nav>
+      <div class="sidebar-footer"><a href="../" target="_blank" rel="noopener">Открыть витрину</a><button type="button" id="logout">Сбросить демо</button></div>
+    </aside>
+
+    <main class="content">
+      <p class="demo-banner">Демоверсия · заказы вымышлены. Изменения сбрасываются при обновлении страницы.</p>
+      <section id="products-panel" aria-labelledby="products-heading">
+        <header class="panel-header">
+          <div><h1 id="products-heading">Товары</h1><p id="catalog-summary" class="muted"></p></div>
+          <button type="button" class="primary" id="add-product"><span aria-hidden="true">+</span> Добавить товар</button>
+        </header>
+        <div class="catalog-publication" id="catalog-publication" hidden>
+          <span id="catalog-publication-status" role="status"></span>
+          <button type="button" class="subtle" id="retry-publication" hidden>Повторить отправку</button>
+        </div>
+        <div class="list-panel">
+          <div class="toolbar">
+            <label class="search"><span class="visually-hidden">Поиск товаров</span><input id="product-search" type="search" placeholder="Название, код или штрихкод"></label>
+            <label><span class="visually-hidden">Раздел каталога</span><select id="category-filter"><option value="">Все разделы</option></select></label>
+            <label><span class="visually-hidden">Показать товары</span><select id="visibility-filter"><option value="shown">На витрине</option><option value="out-of-stock">Нет в наличии</option><option value="hidden">Скрытые</option><option value="all">Все товары</option></select></label>
+          </div>
+          <div class="list-actions">
+            <label class="check-label"><input id="select-filtered" type="checkbox"><span>Выбрать все найденные</span></label>
+            <span class="muted" id="selection-count"></span>
+            <button type="button" id="bulk-prices" class="subtle">Изменить цены</button>
+          </div>
+          <div class="table-scroll">
+            <table class="products-table">
+              <thead><tr><th scope="col"><span class="visually-hidden">Выбрать</span></th><th scope="col">Товар</th><th scope="col">Раздел</th><th scope="col">Цена, ₽</th><th scope="col"><span class="visually-hidden">Действия</span></th></tr></thead>
+              <tbody id="product-rows"></tbody>
+            </table>
+          </div>
+          <p id="no-products" class="empty" hidden>По вашим фильтрам товаров нет.</p>
+          <div class="pagination">
+            <span id="product-range" class="muted"></span>
+            <button type="button" id="prev-products" aria-label="Предыдущая страница">‹</button>
+            <button type="button" id="next-products" aria-label="Следующая страница">›</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="orders-panel" aria-labelledby="orders-heading" hidden>
+        <header class="panel-header"><div><h1 id="orders-heading">Заказы</h1><p class="muted">Контакты покупателей и состав заказов</p></div><button id="refresh-orders" type="button" class="subtle">Обновить</button></header>
+        <div class="order-filters"><label for="order-status-filter">Статус</label><select id="order-status-filter"><option value="all">Все</option></select></div>
+        <div id="order-list" class="order-list"></div>
+        <p id="no-orders" class="empty" hidden>Заказов в этом разделе пока нет.</p>
+        <button type="button" id="more-orders" class="subtle" hidden>Показать ещё</button>
+      </section>
+      <p id="notice" class="notice" role="status" hidden></p>
+    </main>
+  </div>
+
+  <dialog id="product-editor" class="drawer" aria-labelledby="editor-title">
+    <header class="dialog-header"><h2 id="editor-title">Добавить товар</h2><button type="button" class="close" data-close="product-editor" aria-label="Закрыть">×</button></header>
+    <form id="product-form" class="editor-form">
+      <div class="photo-editor"><img id="product-photo-preview" alt="" hidden><span id="product-photo-placeholder">Фото</span><label for="product-photo">Загрузить фото <small>JPG, PNG или WebP, до 2 МБ</small></label><input id="product-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp"></div>
+      <label for="product-name">Название</label><input id="product-name" name="name" maxlength="180" required>
+      <label for="product-category">Раздел каталога</label><select id="product-category" name="category" required><option value="">Выберите раздел</option></select>
+      <div class="field-grid">
+        <div><label for="product-price">Цена, ₽</label><input id="product-price" name="price" inputmode="decimal" placeholder="По запросу"></div>
+        <div><label for="product-barcode">Штрихкод</label><input id="product-barcode" name="barcode" inputmode="numeric" maxlength="14"></div>
+      </div>
+      <label class="check-label" for="product-hidden"><input id="product-hidden" type="checkbox" name="hidden"> Скрыть с витрины</label>
+      <label class="check-label" for="product-out-of-stock"><input id="product-out-of-stock" type="checkbox" name="outOfStock" aria-describedby="availability-hint"> Нет в наличии</label>
+      <p id="availability-hint" class="muted availability-hint">Товар виден покупателям, покупка отключена.</p>
+      <p class="error" id="product-error" role="alert" hidden></p>
+      <button type="submit" class="primary">Сохранить товар</button>
+    </form>
+  </dialog>
+
+  <dialog id="bulk-editor" class="bulk-editor" aria-labelledby="bulk-title">
+    <header class="dialog-header"><h2 id="bulk-title">Изменить цены</h2><button type="button" class="close" data-close="bulk-editor" aria-label="Закрыть">×</button></header>
+    <form id="bulk-form" class="editor-form">
+      <p id="bulk-summary" class="muted"></p>
+      <label for="bulk-mode">Что изменить</label>
+      <select id="bulk-mode"><option value="set">Установить одинаковую цену</option><option value="amount">Изменить на сумму в рублях</option><option value="percent">Изменить на процент</option></select>
+      <label for="bulk-value" id="bulk-value-label">Новая цена, ₽</label><input id="bulk-value" inputmode="decimal" required>
+      <p id="bulk-preview" class="muted"></p><p id="bulk-error" class="error" role="alert" hidden></p>
+      <button class="primary" type="submit">Применить цены</button>
+    </form>
+  </dialog>
+</body>
+</html>
