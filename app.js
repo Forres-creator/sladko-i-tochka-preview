@@ -1,7 +1,6 @@
-(() => {
+(async () => {
   "use strict";
 
-  let products = window.catalogProducts;
   const categories = window.catalogCategories;
   const categoryById = new Map(categories.map(category => [category.id, category]));
   const productById = new Map();
@@ -14,6 +13,14 @@
   const floatingBag = byId("bag-fab");
   const checkoutForm = byId("checkout-form");
   const demoCheckout = document.body.dataset.checkoutMode === "preview";
+  let products = window.catalogProducts;
+  if (demoCheckout && window.catalogReady) {
+    byId("result-count").textContent = "Загружаем цены и наличие…";
+    byId("bag-open").disabled = true;
+    products = await window.catalogReady;
+    window.catalogProducts = products;
+    byId("bag-open").disabled = false;
+  }
   const detail = byId("detail");
   const pageSize = 24;
   const cartKey = "sladko-i-tochka-basket-v1";

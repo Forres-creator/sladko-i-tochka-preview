@@ -7,6 +7,8 @@
   let version;
   let publishedAt = "";
   let checking = false;
+  let resolveInitialCatalog;
+  window.catalogReady = new Promise(resolve => { resolveInitialCatalog = resolve; });
 
   async function fetchState(url) {
     const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(3000) });
@@ -18,8 +20,9 @@
     if (checking || document.hidden) return;
     checking = true;
     try {
-      const state = await fetchState(`${gitHubSource}catalog-state.json?t=${Date.now()}`)
-        .catch(() => fetchState("catalog-state.json"));
+      const statePath = `catalog-state.json?t=${Date.now()}`;
+      const state = await fetchState(`${gitHubSource}${statePath}`)
+        .catch(() => fetchState(statePath));
       if (!Array.isArray(state.products) || typeof state.publishedAt !== "string" ||
           state.version === version || state.publishedAt < publishedAt) return;
 
@@ -40,7 +43,13 @@
       }
       version = state.version;
       publishedAt = state.publishedAt;
-      window.dispatchEvent(new CustomEvent("sladko-catalog-updated", { detail: [...products.values()] }));
+      const currentProducts = [...products.values()];
+      if (resolveInitialCatalog) {
+        resolveInitialCatalog(currentProducts);
+        resolveInitialCatalog = undefined;
+      } else {
+        window.dispatchEvent(new CustomEvent("sladko-catalog-updated", { detail: currentProducts }));
+      }
     } catch {
       // Keep the last available catalog until the next successful refresh.
     } finally {
