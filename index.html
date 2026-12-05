@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Сладко и точка — каталог сладостей, напитков, снеков и подарков в Казани.">
+  <meta name="theme-color" content="#fff6e8">
+  <title>Сладко и точка — новогодняя витрина сладостей</title>
+  <link rel="icon" href="assets/brand.jpg" type="image/jpeg">
+  <link rel="stylesheet" href="style.css">
+  <script src="catalog.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body data-checkout-mode="preview">
+  <a class="skip" href="#catalog">К каталогу</a>
+  <div class="topbar">
+    <div class="shell topbar-inner"><span>Магазин сладостей в Казани</span><a href="https://www.instagram.com/sladko.tchk/" target="_blank" rel="noopener noreferrer">@sladko.tchk</a></div>
+  </div>
+  <header class="header" id="top">
+    <div class="shell header-inner">
+      <a class="brand" href="#top" aria-label="Сладко и точка, на главную"><img src="assets/brand.jpg" alt="" width="55" height="55"><span>сладко<br>и точка<span class="brand-dot">.</span></span></a>
+      <nav aria-label="Главная навигация"><a href="#catalog">Каталог</a><a href="#holiday">К Новому году</a></nav>
+      <div class="header-actions">
+        <button id="search-jump" class="round search-jump" type="button" aria-label="Найти товар"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.3"/><path d="m16 16 4 4"/></svg></button>
+        <button id="bag-open" class="bag-button" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 8h14l1 12H4L5 8Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg><span class="bag-label">Корзина</span><span id="bag-count" class="bag-count">0</span></button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero shell" aria-labelledby="hero-title">
+      <div class="hero-inner">
+        <div class="winter-flurry" aria-hidden="true">
+          <span class="winter-flake">❄</span><span class="winter-flake">❄</span>
+          <span class="winter-flake">❄</span><span class="winter-flake">❄</span>
+          <span class="winter-flake">❄</span><span class="winter-flake">❄</span>
+          <span class="winter-flake">❄</span><span class="winter-flake">❄</span>
+        </div>
+        <div class="hero-copy">
+          <h1 id="hero-title"><em>Сладкий</em> Новый год<span>.</span></h1>
+          <p>Адвент-календари, коллекционные Kinder и сладости со всего мира.</p>
+          <a href="#catalog" class="button button-berry">Смотреть каталог</a>
+        </div>
+        <div class="hero-art">
+          <div class="hero-orbit" aria-hidden="true"></div>
+          <img class="hero-product" src="assets/seasonal-cutout.png" alt="" fetchpriority="high">
+          <span class="sparkle sparkle-big" aria-hidden="true"></span><span class="sparkle sparkle-small" aria-hidden="true"></span>
+        </div>
+      </div>
+    </section>
+
+    <div class="quick-search shell">
+      <div role="search" aria-label="Поиск по каталогу" class="quick-search-inner">
+        <label class="search-box" for="search"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.3"/><path d="m16 16 4 4"/></svg><input id="search" type="search" autocomplete="off" aria-label="Найти товар" placeholder="Например, Kinder, мармелад, Fanta"></label>
+        <button id="submit-search" type="button" class="button button-berry">Найти</button>
+      </div>
+    </div>
+
+    <section aria-labelledby="departments-title" class="departments">
+      <div class="shell departments-inner">
+        <h2 id="departments-title">Что попробуем?</h2>
+        <div class="department-grid" id="departments"></div>
+      </div>
+    </section>
+
+    <section class="shell showcase" aria-labelledby="showcase-title">
+      <div class="section-header">
+        <h2 id="showcase-title">Сладкая подборка</h2>
+        <a href="#catalog" class="text-link" id="see-all">Весь каталог</a>
+      </div>
+      <div class="product-grid" id="featured-products"></div>
+    </section>
+
+    <section class="shell holiday" id="holiday" aria-labelledby="holiday-title">
+      <div class="holiday-inner">
+        <div class="holiday-copy">
+          <h2 id="holiday-title">Подарки под ёлку <span class="holiday-flake" aria-hidden="true">❄</span></h2>
+          <p>Адвент-календари и праздничные наборы сладостей.</p>
+          <button type="button" id="see-gifts" class="button button-dark">Выбрать подарок</button>
+        </div>
+        <img src="assets/holiday-hero.png" alt="" width="1536" height="1024" loading="lazy">
+      </div>
+    </section>
+
+    <section class="shell catalog" id="catalog" aria-labelledby="catalog-title">
+      <div class="section-header catalog-heading">
+        <div><h2 id="catalog-title">Каталог</h2><p class="catalog-total" id="catalog-total"></p></div>
+        <label class="sort-control"><span class="visually-hidden">Сортировка товаров</span><select id="sort"><option value="default">Витрина</option><option value="low">Сначала дешевле</option><option value="high">Сначала дороже</option><option value="name">По названию</option></select></label>
+      </div>
+      <div class="filters" id="filters" aria-label="Категории каталога"></div>
+      <p class="result-count" id="result-count" role="status"></p>
+      <div class="product-grid" id="products"></div>
+      <div class="no-results" id="no-results" hidden><h3>Товары не найдены</h3><p>Попробуйте другое название или сбросьте фильтры.</p><button class="button button-dark" type="button" id="clear-filters">Сбросить фильтры</button></div>
+      <div class="load-row"><button type="button" id="load-more" class="button button-light" hidden>Показать ещё</button></div>
+    </section>
+
+    <section id="about" class="shell about" aria-labelledby="about-title">
+      <div class="about-inner">
+        <img src="assets/brand.jpg" alt="" width="150" height="150" loading="lazy">
+        <div><h2 id="about-title">Сладко и точка.</h2><p>Сладости, напитки, снеки и подарки в Казани.</p></div>
+        <a class="button button-dark" href="https://www.instagram.com/sladko.tchk/" target="_blank" rel="noopener noreferrer">Мы в Instagram</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="shell footer">
+    <span>Сладко и точка · Казань</span>
+    <div><a href="#top">Наверх</a></div>
+  </footer>
+
+  <button id="bag-fab" class="bag-fab" type="button" hidden>
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 8h14l1 12H4L5 8Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg>
+    <span>Корзина <span id="bag-fab-count" class="bag-count"></span></span>
+    <strong id="bag-fab-total"></strong>
+  </button>
+  <dialog id="detail" class="detail" aria-labelledby="detail-title">
+    <form method="dialog"><button class="round close" type="submit" aria-label="Закрыть карточку">×</button></form>
+    <div id="detail-body"></div>
+  </dialog>
+  <dialog id="bag" class="bag" aria-labelledby="bag-title">
+    <div class="bag-top"><h2 id="bag-title">Корзина</h2><form method="dialog"><button id="bag-close" type="submit" class="round" aria-label="Закрыть корзину">×</button></form></div>
+    <div id="bag-items" class="bag-items"></div>
+    <div id="bag-footer" class="bag-footer" hidden>
+      <div class="bag-summary"><span>Итого</span><strong id="bag-total"></strong></div>
+      <button type="button" id="checkout-start" class="button button-berry">Сформировать заказ</button>
+      <button type="button" id="copy-list" class="bag-secondary">Скопировать список</button>
+    </div>
+    <div id="checkout" class="checkout" hidden>
+      <button type="button" id="checkout-back" class="bag-secondary">Вернуться в корзину</button>
+      <p class="checkout-intro">Укажите имя и телефон, чтобы магазин мог связаться с вами по заказу.</p>
+      <form id="checkout-form">
+        <label for="order-last-name">Фамилия</label>
+        <input id="order-last-name" name="lastName" type="text" autocomplete="family-name" maxlength="80" required>
+        <label for="order-first-name">Имя</label>
+        <input id="order-first-name" name="firstName" type="text" autocomplete="given-name" maxlength="80" required>
+        <label for="order-middle-name">Отчество <span>(если есть)</span></label>
+        <input id="order-middle-name" name="middleName" type="text" autocomplete="additional-name" maxlength="80">
+        <label for="order-phone">Номер телефона</label>
+        <input id="order-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+7 (___) ___-__-__" maxlength="35" required>
+        <div class="checkout-total bag-summary"><span>Итого</span><strong id="checkout-total"></strong></div>
+        <p id="checkout-error" class="checkout-error" role="alert" hidden></p>
+        <button id="checkout-submit" type="submit" class="button button-berry">Оформить заказ</button>
+      </form>
+    </div>
+    <div id="checkout-success" class="checkout checkout-success" hidden>
+      <p id="checkout-confirmation" role="status" tabindex="-1"></p>
+      <button id="checkout-done" type="button" class="button button-dark">Вернуться к покупкам</button>
+    </div>
+  </dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

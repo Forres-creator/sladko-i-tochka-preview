@@ -1,0 +1,486 @@
+(() => {
+  "use strict";
+
+  const products = window.catalogProducts;
+  const categories = [
+    { id: "bars", name: "Батончики", tone: "#ffd9bc", accent: "#fb8d51" },
+    { id: "drinks", name: "Напитки", tone: "#dbf3cf", accent: "#8ed372" },
+    { id: "gummies", name: "Мармелад и желе", tone: "#ffdbeb", accent: "#f375b1" },
+    { id: "kinder", name: "Яйца Kinder", tone: "#ffe6a5", accent: "#fbc447" },
+    { id: "cookies", name: "Печенье и вафли", tone: "#e9deff", accent: "#b79de6" },
+    { id: "snacks", name: "Чипсы и снеки", tone: "#f4edb7", accent: "#d2c63c" },
+    { id: "chocolate", name: "Шоколад", tone: "#f9dbcb", accent: "#d89774" },
+    { id: "candies", name: "Конфеты и драже", tone: "#ffdce9", accent: "#ec88af" },
+    { id: "lollipops", name: "Леденцы", tone: "#e5e7ff", accent: "#b6b8f4" },
+    { id: "gum", name: "Жевательная резинка", tone: "#dcf0ee", accent: "#a7d8ce" },
+    { id: "ice-cream", name: "Мороженое", tone: "#ddeffc", accent: "#a6d1eb" },
+    { id: "desserts", name: "Десерты и пасты", tone: "#f5e4d6", accent: "#e3b59f" },
+    { id: "gifts", name: "Подарочные наборы", tone: "#f9dfeb", accent: "#e8a2c1" },
+    { id: "toys", name: "Игрушки со сладостями", tone: "#e9e3fb", accent: "#bfabe7" },
+    { id: "other", name: "Другое", tone: "#f4eee2", accent: "#d3c8b2" },
+  ];
+  const categoryById = new Map(categories.map(category => [category.id, category]));
+  const productById = new Map(products.map(product => [product.id, product]));
+  const byId = id => document.getElementById(id);
+  const grid = byId("products");
+  const featuredGrid = byId("featured-products");
+  const search = byId("search");
+  const sort = byId("sort");
+  const bag = byId("bag");
+  const floatingBag = byId("bag-fab");
+  const checkoutForm = byId("checkout-form");
+  const demoCheckout = document.body.dataset.checkoutMode === "preview";
+  const detail = byId("detail");
+  const pageSize = 24;
+  const cartKey = "sladko-i-tochka-basket-v1";
+  const money = new Intl.NumberFormat("ru-RU", {
+    style: "currency", currency: "RUB", maximumFractionDigits: 2, minimumFractionDigits: 0,
+  });
+  const plural = new Intl.PluralRules("ru");
+  const collator = new Intl.Collator("ru-RU", { numeric: true });
+  const forms = { one: "товар", few: "товара", many: "товаров", other: "товара" };
+  const formatCount = count => `${count.toLocaleString("ru-RU")} ${forms[plural.select(count)]}`;
+  const formatPrice = price => price === null ? "Цена по запросу" : money.format(price);
+  const normalize = value => value.toLowerCase().replaceAll("ё", "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const searchText = new Map(products.map(product => [
+    product.id, normalize(`${product.name} ${product.original || ""} ${product.barcode || ""} ${product.id} ${categoryById.get(product.category).name}`),
+  ]));
+  const counts = new Map(categories.map(category => [
+    category.id, products.filter(product => product.category === category.id).length,
+  ]));
+  let activeCategory = "all";
+  let limit = pageSize;
+  let toastTimer;
+  let cart = new Map();
+  let orderAttempt;
+  let sendingOrder = false;
+  try {
+    const storedCart = JSON.parse(localStorage.getItem(cartKey) || "[]");
+    cart = new Map(storedCart.filter(([id, qty]) => {
+      const product = productById.get(id);
+      return product && product.price !== null && Number.isInteger(qty) && qty > 0 && qty <= 99;
+    }));
+  } catch {
+    // The current page still supports a basket if storage is unavailable.
+  }
+
+  function node(tag, className, content) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (content !== undefined) element.textContent = content;
+    return element;
+  }
+
+  function button(className, content, action) {
+    const element = node("button", className, content);
+    element.type = "button";
+    element.addEventListener("click", action);
+    return element;
+  }
+
+  function appendMedia(container, product, priority = false) {
+    if (!product.photo) {
+      container.append(node("span", "media-empty", "Фото пока нет"));
+      return;
+    }
+    const image = node("img");
+    image.src = product.photo;
+    image.alt = product.name;
+    image.loading = priority ? "eager" : "lazy";
+    image.decoding = "async";
+    if (product.photoCrop && CSS.supports("object-view-box", product.photoCrop)) {
+      image.style.objectViewBox = product.photoCrop;
+    } else if (product.photoOutline) {
+      image.classList.add("photo-cutout");
+      image.style.clipPath = product.photoOutline;
+    }
+    container.classList.add("has-photo");
+    image.addEventListener("error", () => {
+      container.classList.remove("has-photo");
+      image.replaceWith(node("span", "media-empty", "Фото пока недоступно"));
+    }, { once: true });
+    container.append(image);
+  }
+
+  function makeDepartments() {
+    const wrapper = byId("departments");
+    const artwork = {
+      bars: '<path fill="#f9739a" d="M8 16h31l4 4v15H8z"/><path fill="#a9633c" d="M15 7h24l3 4v15H15z"/><path d="M24 7v19m9-19v19M15 15h27"/><path fill="#ffe5ab" d="m8 16 10 5 5 7 11 2 4 5H8z"/>',
+      drinks: '<path fill="#fad071" d="M13 14h25l-3 26H16z"/><path fill="#f8a75e" d="M14 20h23l-2 17H16z"/><path d="m26 20 2-15 7-2"/><path fill="#fff5df" d="M12 14c0-3 2-5 5-5h17c3 0 5 2 5 5z"/><path fill="#ffe9a7" d="M23 27c4-3 7 1 4 3l-2 2c-2-2-6-4-2-5z"/>',
+      gummies: '<path fill="#fb719e" d="M16 17c-8-7 0-13 5-8 2-1 6-1 8 0 6-5 13 1 5 8 0 3-1 5-3 7 7 1 9 10 3 12l-2 5h-6l-2-5-3 5h-6l-1-5c-7-2-5-11 2-12-2-2-2-4 0-7z"/><path d="M21 15h.2m7 0h.2m-5 3c1 1 2 1 3 0"/><path fill="#ffd6e5" d="M19 30c0-4 3-6 6-6 4 0 6 3 6 6 0 2-2 4-6 4-3 0-6-2-6-4z"/>',
+      kinder: '<path fill="#fff7df" d="M11 28C11 18 18 6 25 6s14 12 14 22c0 8-6 13-14 13s-14-5-14-13z"/><path fill="#f57861" d="M11 28c0-2 0-4 1-7l5 4 4-4 5 4 4-4 4 4 4-4c1 2 1 5 1 7 0 8-6 13-14 13s-14-5-14-13z"/><path fill="#ffda79" d="M26 29l1.5 2.8 3.2.5-2.4 2.2.5 3.1-2.8-1.5-2.8 1.5.5-3.1-2.3-2.2 3.2-.5z"/>',
+      cookies: '<path fill="#f4b46f" d="M39 22c6 15-12 24-23 17C2 30 9 8 24 7c2 5 6 8 11 7-1 4 1 7 4 8z"/><path d="m15 19 2 1m5 7 2-2m-7 9 2 .3m9 2 2-2m3-11 1 1m-13-9 1 1"/><path fill="#ac6240" d="m30 30 3-2 2 3-4 1zM12 25l2-1 1 2-2 1z"/>',
+      snacks: '<path fill="#ff9d47" d="M12 10h26l-2 5 2 24H12l2-24z"/><path d="M13 14h24M13 35h24"/><path fill="#ffda8b" d="M16 18h18v13H16z"/><path fill="#f59b3d" d="M23 26c-8-1-5-7 1-5 3 1 4 4-1 5zm5 3c-3-3 0-6 4-5 2 2-1 5-4 5z"/>',
+    };
+    for (const category of categories.slice(0, 6)) {
+      const tile = button("department", undefined, () => chooseCategory(category.id, true));
+      tile.style.setProperty("--tone", category.tone);
+      const medallion = node("div", "department-medallion");
+      medallion.innerHTML = `<svg viewBox="0 0 50 46" fill="none" aria-hidden="true">${artwork[category.id]}</svg>`;
+      tile.append(medallion, node("strong", "", category.name));
+      wrapper.append(tile);
+    }
+  }
+
+  function makeShowcase() {
+    const suggested = ["56", "563", "408", "831"];
+    for (const id of suggested) {
+      const product = productById.get(id);
+      if (product?.photo) featuredGrid.append(card(product, true));
+    }
+  }
+
+  function makeFilters() {
+    for (const category of [{ id: "all", name: "Все товары" }, ...categories]) {
+      if (category.id !== "all" && !counts.get(category.id)) continue;
+      const filter = button("filter", category.name, () => chooseCategory(category.id));
+      filter.dataset.category = category.id;
+      byId("filters").append(filter);
+    }
+  }
+
+  function chooseCategory(id, move = false) {
+    if (move) search.value = "";
+    activeCategory = id;
+    limit = pageSize;
+    renderCatalog();
+    if (move) document.getElementById("catalog").scrollIntoView();
+  }
+
+  function filteredProducts() {
+    const terms = normalize(search.value).split(" ").filter(Boolean);
+    const results = products.filter(product => {
+      const matchesCategory = activeCategory === "all" || product.category === activeCategory;
+      return matchesCategory && terms.every(term => searchText.get(product.id).includes(term));
+    });
+    if (sort.value === "low") results.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
+    if (sort.value === "high") results.sort((a, b) => (b.price ?? -Infinity) - (a.price ?? -Infinity));
+    if (sort.value === "name") results.sort((a, b) => collator.compare(a.name, b.name));
+    if (sort.value === "default") {
+      results.sort((a, b) => Number(Boolean(b.photo)) - Number(Boolean(a.photo)) || (b.featured || 0) - (a.featured || 0));
+    }
+    return results;
+  }
+
+  function card(product, eager) {
+    const tile = node("article", "product");
+    const open = () => openDetail(product);
+    const media = button("product-media", undefined, open);
+    media.setAttribute("aria-label", `Открыть карточку: ${product.name}`);
+    appendMedia(media, product, eager);
+    const content = node("div", "product-text");
+    const heading = node("h3");
+    heading.append(button("product-name", product.name, open));
+    const bottom = node("div", "product-bottom");
+    bottom.append(node("span", product.price === null ? "price-request" : "price", formatPrice(product.price)));
+    if (product.price !== null) {
+      const add = button("add", "+", () => updateCart(product.id, 1, true));
+      add.dataset.add = product.id;
+      showQuantity(add, product);
+      bottom.append(add);
+    }
+    content.append(node("p", "product-meta", categoryById.get(product.category).name), heading, bottom);
+    tile.append(media, content);
+    return tile;
+  }
+
+  function renderCatalog(appendFrom = 0) {
+    const results = filteredProducts();
+    const next = document.createDocumentFragment();
+    for (const [index, product] of results.slice(appendFrom, limit).entries()) {
+      next.append(card(product, appendFrom === 0 && index < 4));
+    }
+    if (appendFrom) grid.append(next);
+    else grid.replaceChildren(next);
+    const query = search.value.trim();
+    byId("result-count").textContent = results.length
+      ? `${query ? `«${query}» · ` : ""}Найдено ${formatCount(results.length)}`
+      : "";
+    byId("load-more").hidden = results.length <= limit;
+    byId("no-results").hidden = results.length > 0;
+    for (const filter of byId("filters").children) {
+      filter.setAttribute("aria-pressed", String(filter.dataset.category === activeCategory));
+    }
+  }
+
+  function openDetail(product) {
+    const content = node("div", "detail-content");
+    const photo = node("div", "detail-photo");
+    appendMedia(photo, product, true);
+    const copy = node("div", "detail-copy");
+    const title = node("h2", "", product.name);
+    title.id = "detail-title";
+    const facts = node("dl");
+    for (const [label, value] of [["Код товара", product.id], ["Штрихкод", product.barcode]]) {
+      if (!value) continue;
+      const fact = node("div");
+      fact.append(node("dt", "", label), node("dd", "", value));
+      facts.append(fact);
+    }
+    const add = button("button button-dark", "В корзину", () => {
+      updateCart(product.id, 1);
+      add.textContent = `В корзине: ${cart.get(product.id)}`;
+    });
+    copy.append(node("p", "product-meta", categoryById.get(product.category).name), title, facts,
+      node("strong", "price", formatPrice(product.price)));
+    if (product.price !== null) copy.append(add);
+    content.append(photo, copy);
+    byId("detail-body").replaceChildren(content);
+    detail.showModal();
+  }
+
+  function showQuantity(element, product) {
+    const quantity = cart.get(product.id) || 0;
+    element.textContent = quantity ? `+ ${quantity}` : "+";
+    element.classList.toggle("has-quantity", quantity > 0);
+    element.setAttribute("aria-label", `Добавить в корзину: ${product.name}${quantity ? `, в корзине ${quantity}` : ""}`);
+  }
+
+  function updateCart(id, delta, showMessage = false) {
+    const quantity = Math.max(0, Math.min(99, (cart.get(id) || 0) + delta));
+    if (quantity) cart.set(id, quantity);
+    else cart.delete(id);
+    saveCart();
+    for (const add of document.querySelectorAll("[data-add]")) {
+      if (add.dataset.add === id) showQuantity(add, productById.get(id));
+    }
+    if (showMessage) toast("Товар добавлен в корзину");
+  }
+
+  function saveCart() {
+    try {
+      localStorage.setItem(cartKey, JSON.stringify([...cart]));
+    } catch {
+      // The basket stays available for this visit.
+    }
+    renderCartSummary();
+  }
+
+  function cartTotal() {
+    return [...cart].reduce((sum, [id, quantity]) => sum + Math.round(productById.get(id).price * 100) * quantity, 0) / 100;
+  }
+
+  function renderCartSummary() {
+    const count = [...cart.values()].reduce((sum, quantity) => sum + quantity, 0);
+    const amount = money.format(cartTotal());
+    byId("bag-count").textContent = count;
+    byId("bag-fab-count").textContent = count;
+    byId("bag-fab-total").textContent = amount;
+    byId("bag-open").setAttribute("aria-label", `Открыть корзину, ${formatCount(count)}`);
+    floatingBag.setAttribute("aria-label", `Открыть корзину, ${formatCount(count)}, ${amount}`);
+    floatingBag.hidden = count === 0;
+  }
+
+  function renderBag(focusedItem) {
+    const items = byId("bag-items");
+    const next = document.createDocumentFragment();
+    let refocus;
+    for (const [id, quantity] of cart) {
+      const product = productById.get(id);
+      const row = node("div", "bag-item");
+      const photo = node("div", "bag-item-photo");
+      appendMedia(photo, product, true);
+      const copy = node("div");
+      copy.append(node("p", "bag-item-name", product.name), node("p", "bag-item-price", money.format(product.price)));
+      const stepper = node("div", "stepper");
+      for (const [delta, label, symbol] of [[-1, "Уменьшить количество", "−"], [1, "Увеличить количество", "+"]]) {
+        if (delta === 1) stepper.append(node("span", "", quantity));
+        const step = button("", symbol, () => {
+          updateCart(id, delta);
+          renderBag({ id, delta });
+        });
+        step.setAttribute("aria-label", `${label}: ${product.name}`);
+        if (focusedItem?.id === id && focusedItem.delta === delta) refocus = step;
+        stepper.append(step);
+      }
+      row.append(photo, copy, stepper);
+      next.append(row);
+    }
+    if (!cart.size) next.append(node("p", "bag-empty", "Корзина пока пуста."));
+    items.replaceChildren(next);
+    byId("bag-footer").hidden = cart.size === 0;
+    byId("bag-total").textContent = money.format(cartTotal());
+    if (focusedItem) (refocus || byId("bag-close")).focus();
+  }
+
+  function showBagStep(step) {
+    byId("bag-title").textContent = {
+      basket: "Корзина", checkout: "Оформление заказа", success: demoCheckout ? "Тестовый заказ" : "Заказ принят",
+    }[step];
+    for (const id of ["bag-items", "bag-footer"]) byId(id).hidden = step !== "basket";
+    byId("checkout").hidden = step !== "checkout";
+    byId("checkout-success").hidden = step !== "success";
+    if (step === "basket") renderBag();
+    if (step === "checkout") byId("checkout-total").textContent = money.format(cartTotal());
+  }
+
+  function showCheckoutError(message = "") {
+    const error = byId("checkout-error");
+    error.textContent = message;
+    error.hidden = !message;
+  }
+
+  function setOrderPending(pending) {
+    sendingOrder = pending;
+    for (const element of checkoutForm.elements) element.disabled = pending;
+    byId("checkout-back").disabled = pending;
+    byId("bag-close").disabled = pending;
+    byId("checkout-submit").textContent = pending ? "Оформляем заказ…" : checkoutLabel;
+  }
+
+  function showOrderConfirmation(message) {
+    cart.clear();
+    saveCart();
+    for (const add of document.querySelectorAll("[data-add]")) showQuantity(add, productById.get(add.dataset.add));
+    checkoutForm.reset();
+    orderAttempt = undefined;
+    byId("checkout-confirmation").textContent = message;
+    showBagStep("success");
+    byId("checkout-confirmation").focus();
+  }
+
+  function toast(message) {
+    const notice = byId("toast");
+    clearTimeout(toastTimer);
+    notice.textContent = message;
+    notice.classList.add("show");
+    toastTimer = setTimeout(() => {
+      notice.classList.remove("show");
+      notice.textContent = "";
+    }, 1900);
+  }
+
+  const copyButton = byId("copy-list");
+  copyButton.addEventListener("click", async () => {
+    const lines = [...cart].map(([id, quantity]) => {
+      const product = productById.get(id);
+      return `${product.name} × ${quantity} — ${money.format(product.price * quantity)}`;
+    });
+    lines.push(`Итого: ${byId("bag-total").textContent}`);
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      copyButton.textContent = "Список скопирован";
+    } catch {
+      const file = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" }));
+      const download = node("a");
+      download.href = file;
+      download.download = "sladko-i-tochka-spisok.txt";
+      download.click();
+      setTimeout(() => URL.revokeObjectURL(file), 1000);
+      copyButton.textContent = "Список сохранён";
+    }
+  });
+
+  function openBag() {
+    copyButton.textContent = "Скопировать список";
+    showBagStep("basket");
+    bag.showModal();
+  }
+
+  byId("bag-open").addEventListener("click", openBag);
+  floatingBag.addEventListener("click", openBag);
+  byId("checkout-start").addEventListener("click", () => {
+    if (!cart.size) return;
+    showCheckoutError();
+    showBagStep("checkout");
+    byId("order-last-name").focus();
+  });
+  byId("checkout-back").addEventListener("click", () => {
+    showBagStep("basket");
+    byId("checkout-start").focus();
+  });
+  byId("checkout-done").addEventListener("click", () => bag.close());
+  const checkoutLabel = demoCheckout ? "Оформить тестовый заказ" : "Оформить заказ";
+  if (demoCheckout) {
+    document.querySelector(".checkout-intro").textContent = "Это демоверсия. Для проверки формы используйте вымышленные имя и телефон.";
+    byId("checkout-submit").textContent = checkoutLabel;
+  }
+  bag.addEventListener("cancel", event => {
+    if (sendingOrder) event.preventDefault();
+  });
+  checkoutForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (sendingOrder || !cart.size) return;
+    if (demoCheckout) {
+      showOrderConfirmation("Готово. Это демонстрация оформления, данные остались на этой странице.");
+      return;
+    }
+    if (location.protocol === "file:") {
+      showCheckoutError("Оформление доступно в версии витрины, открытой через сервер.");
+      return;
+    }
+    const customer = Object.fromEntries(new FormData(checkoutForm));
+    const items = [...cart].map(([id, quantity]) => ({ id, quantity }));
+    const payload = JSON.stringify({ customer, items });
+    if (orderAttempt?.payload !== payload) orderAttempt = { payload, id: crypto.randomUUID() };
+    showCheckoutError();
+    setOrderPending(true);
+    try {
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ requestId: orderAttempt.id, customer, items }),
+        signal: AbortSignal.timeout(15000),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        showCheckoutError(result.message || "Заказ не удалось отправить. Попробуйте ещё раз.");
+        return;
+      }
+      if (!Number.isSafeInteger(result.orderNumber)) throw new Error("Missing order number");
+
+      showOrderConfirmation(`Заказ № ${result.orderNumber} сохранён. Магазин свяжется с вами по указанному телефону.`);
+    } catch {
+      showCheckoutError("Не получили ответ от сервера. Попробуйте отправить заказ ещё раз.");
+    } finally {
+      setOrderPending(false);
+    }
+  });
+  for (const dialog of [bag, detail]) {
+    dialog.addEventListener("click", event => {
+      if (event.target !== dialog || (dialog === bag && sendingOrder)) return;
+      const { left, right, top, bottom } = dialog.getBoundingClientRect();
+      if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) dialog.close();
+    });
+  }
+  byId("search-jump").addEventListener("click", () => {
+    search.focus();
+  });
+  function submitSearch() {
+    chooseCategory("all");
+    byId("catalog").scrollIntoView();
+  }
+  byId("submit-search").addEventListener("click", submitSearch);
+  search.addEventListener("keydown", event => {
+    if (event.key === "Enter") submitSearch();
+  });
+  byId("see-gifts").addEventListener("click", () => chooseCategory("gifts", true));
+  byId("see-all").addEventListener("click", () => {
+    search.value = "";
+    chooseCategory("all");
+  });
+  byId("clear-filters").addEventListener("click", () => {
+    search.value = "";
+    sort.value = "default";
+    chooseCategory("all");
+    search.focus();
+  });
+  for (const control of [search, sort]) {
+    control.addEventListener(control === search ? "input" : "change", () => {
+      limit = pageSize;
+      renderCatalog();
+    });
+  }
+  byId("load-more").addEventListener("click", () => {
+    const previousLimit = limit;
+    limit += pageSize;
+    renderCatalog(previousLimit);
+    grid.children[previousLimit]?.querySelector("button")?.focus({ preventScroll: true });
+  });
+  byId("catalog-total").textContent = formatCount(products.length);
+  makeDepartments();
+  makeShowcase();
+  makeFilters();
+  renderCatalog();
+  renderCartSummary();
+})();
