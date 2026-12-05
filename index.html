@@ -8,6 +8,7 @@
   <title>Сладко и точка — новогодняя витрина сладостей</title>
   <link rel="icon" href="assets/brand.jpg" type="image/jpeg">
   <link rel="stylesheet" href="style.css">
+  <script src="categories.js" defer></script>
   <script src="catalog.js" defer></script>
   <script src="app.js" defer></script>
 </head>
@@ -122,6 +123,7 @@
     <div id="bag-items" class="bag-items"></div>
     <div id="bag-footer" class="bag-footer" hidden>
       <div class="bag-summary"><span>Итого</span><strong id="bag-total"></strong></div>
+      <p id="bag-stock-message" class="stock-message" role="status" hidden>Уберите товары, которых нет в наличии, чтобы оформить заказ.</p>
       <button type="button" id="checkout-start" class="button button-berry">Сформировать заказ</button>
       <button type="button" id="copy-list" class="bag-secondary">Скопировать список</button>
     </div>

@@ -2,23 +2,7 @@
   "use strict";
 
   const products = window.catalogProducts;
-  const categories = [
-    { id: "bars", name: "Батончики", tone: "#ffd9bc", accent: "#fb8d51" },
-    { id: "drinks", name: "Напитки", tone: "#dbf3cf", accent: "#8ed372" },
-    { id: "gummies", name: "Мармелад и желе", tone: "#ffdbeb", accent: "#f375b1" },
-    { id: "kinder", name: "Яйца Kinder", tone: "#ffe6a5", accent: "#fbc447" },
-    { id: "cookies", name: "Печенье и вафли", tone: "#e9deff", accent: "#b79de6" },
-    { id: "snacks", name: "Чипсы и снеки", tone: "#f4edb7", accent: "#d2c63c" },
-    { id: "chocolate", name: "Шоколад", tone: "#f9dbcb", accent: "#d89774" },
-    { id: "candies", name: "Конфеты и драже", tone: "#ffdce9", accent: "#ec88af" },
-    { id: "lollipops", name: "Леденцы", tone: "#e5e7ff", accent: "#b6b8f4" },
-    { id: "gum", name: "Жевательная резинка", tone: "#dcf0ee", accent: "#a7d8ce" },
-    { id: "ice-cream", name: "Мороженое", tone: "#ddeffc", accent: "#a6d1eb" },
-    { id: "desserts", name: "Десерты и пасты", tone: "#f5e4d6", accent: "#e3b59f" },
-    { id: "gifts", name: "Подарочные наборы", tone: "#f9dfeb", accent: "#e8a2c1" },
-    { id: "toys", name: "Игрушки со сладостями", tone: "#e9e3fb", accent: "#bfabe7" },
-    { id: "other", name: "Другое", tone: "#f4eee2", accent: "#d3c8b2" },
-  ];
+  const categories = window.catalogCategories;
   const categoryById = new Map(categories.map(category => [category.id, category]));
   const productById = new Map(products.map(product => [product.id, product]));
   const byId = id => document.getElementById(id);
@@ -41,6 +25,7 @@
   const forms = { one: "товар", few: "товара", many: "товаров", other: "товара" };
   const formatCount = count => `${count.toLocaleString("ru-RU")} ${forms[plural.select(count)]}`;
   const formatPrice = price => price === null ? "Цена по запросу" : money.format(price);
+  const outOfStockLabel = "Нет в наличии";
   const normalize = value => value.toLowerCase().replaceAll("ё", "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   const searchText = new Map(products.map(product => [
     product.id, normalize(`${product.name} ${product.original || ""} ${product.barcode || ""} ${product.id} ${categoryById.get(product.category).name}`),
@@ -58,7 +43,7 @@
     const storedCart = JSON.parse(localStorage.getItem(cartKey) || "[]");
     cart = new Map(storedCart.filter(([id, qty]) => {
       const product = productById.get(id);
-      return product && product.price !== null && Number.isInteger(qty) && qty > 0 && qty <= 99;
+      return product && (product.price !== null || product.outOfStock) && Number.isInteger(qty) && qty > 0 && qty <= 99;
     }));
   } catch {
     // The current page still supports a basket if storage is unavailable.
@@ -172,8 +157,12 @@
     const heading = node("h3");
     heading.append(button("product-name", product.name, open));
     const bottom = node("div", "product-bottom");
-    bottom.append(node("span", product.price === null ? "price-request" : "price", formatPrice(product.price)));
-    if (product.price !== null) {
+    if (product.outOfStock) {
+      bottom.append(node("span", "stock-label", outOfStockLabel));
+    } else {
+      bottom.append(node("span", product.price === null ? "price-request" : "price", formatPrice(product.price)));
+    }
+    if (!product.outOfStock && product.price !== null) {
       const add = button("add", "+", () => updateCart(product.id, 1, true));
       add.dataset.add = product.id;
       showQuantity(add, product);
@@ -217,13 +206,19 @@
       fact.append(node("dt", "", label), node("dd", "", value));
       facts.append(fact);
     }
-    const add = button("button button-dark", "В корзину", () => {
-      updateCart(product.id, 1);
-      add.textContent = `В корзине: ${cart.get(product.id)}`;
-    });
-    copy.append(node("p", "product-meta", categoryById.get(product.category).name), title, facts,
-      node("strong", "price", formatPrice(product.price)));
-    if (product.price !== null) copy.append(add);
+    copy.append(node("p", "product-meta", categoryById.get(product.category).name), title, facts);
+    if (product.outOfStock) {
+      copy.append(node("span", "stock-label", outOfStockLabel));
+    } else {
+      copy.append(node("strong", "price", formatPrice(product.price)));
+      if (product.price !== null) {
+        const add = button("button button-dark", "В корзину", () => {
+          updateCart(product.id, 1);
+          add.textContent = `В корзине: ${cart.get(product.id)}`;
+        });
+        copy.append(add);
+      }
+    }
     content.append(photo, copy);
     byId("detail-body").replaceChildren(content);
     detail.showModal();
@@ -237,6 +232,7 @@
   }
 
   function updateCart(id, delta, showMessage = false) {
+    if (delta > 0 && productById.get(id).outOfStock) return;
     const quantity = Math.max(0, Math.min(99, (cart.get(id) || 0) + delta));
     if (quantity) cart.set(id, quantity);
     else cart.delete(id);
@@ -257,7 +253,14 @@
   }
 
   function cartTotal() {
-    return [...cart].reduce((sum, [id, quantity]) => sum + Math.round(productById.get(id).price * 100) * quantity, 0) / 100;
+    return [...cart].reduce((sum, [id, quantity]) => {
+      const product = productById.get(id);
+      return product.outOfStock ? sum : sum + Math.round(product.price * 100) * quantity;
+    }, 0) / 100;
+  }
+
+  function cartHasUnavailableItems() {
+    return [...cart.keys()].some(id => productById.get(id).outOfStock);
   }
 
   function renderCartSummary() {
@@ -281,7 +284,9 @@
       const photo = node("div", "bag-item-photo");
       appendMedia(photo, product, true);
       const copy = node("div");
-      copy.append(node("p", "bag-item-name", product.name), node("p", "bag-item-price", money.format(product.price)));
+      copy.append(node("p", "bag-item-name", product.name));
+      if (product.outOfStock) copy.append(node("span", "stock-label", outOfStockLabel));
+      else copy.append(node("p", "bag-item-price", money.format(product.price)));
       const stepper = node("div", "stepper");
       for (const [delta, label, symbol] of [[-1, "Уменьшить количество", "−"], [1, "Увеличить количество", "+"]]) {
         if (delta === 1) stepper.append(node("span", "", quantity));
@@ -289,6 +294,7 @@
           updateCart(id, delta);
           renderBag({ id, delta });
         });
+        step.disabled = delta > 0 && Boolean(product.outOfStock);
         step.setAttribute("aria-label", `${label}: ${product.name}`);
         if (focusedItem?.id === id && focusedItem.delta === delta) refocus = step;
         stepper.append(step);
@@ -300,6 +306,9 @@
     items.replaceChildren(next);
     byId("bag-footer").hidden = cart.size === 0;
     byId("bag-total").textContent = money.format(cartTotal());
+    const unavailable = cartHasUnavailableItems();
+    byId("bag-stock-message").hidden = !unavailable;
+    byId("checkout-start").disabled = unavailable;
     if (focusedItem) (refocus || byId("bag-close")).focus();
   }
 
@@ -354,7 +363,7 @@
   copyButton.addEventListener("click", async () => {
     const lines = [...cart].map(([id, quantity]) => {
       const product = productById.get(id);
-      return `${product.name} × ${quantity} — ${money.format(product.price * quantity)}`;
+      return `${product.name} × ${quantity} — ${product.outOfStock ? outOfStockLabel : money.format(product.price * quantity)}`;
     });
     lines.push(`Итого: ${byId("bag-total").textContent}`);
     try {
@@ -380,7 +389,7 @@
   byId("bag-open").addEventListener("click", openBag);
   floatingBag.addEventListener("click", openBag);
   byId("checkout-start").addEventListener("click", () => {
-    if (!cart.size) return;
+    if (!cart.size || cartHasUnavailableItems()) return;
     showCheckoutError();
     showBagStep("checkout");
     byId("order-last-name").focus();
@@ -400,7 +409,7 @@
   });
   checkoutForm.addEventListener("submit", async event => {
     event.preventDefault();
-    if (sendingOrder || !cart.size) return;
+    if (sendingOrder || !cart.size || cartHasUnavailableItems()) return;
     if (demoCheckout) {
       showOrderConfirmation("Готово. Это демонстрация оформления, данные остались на этой странице.");
       return;
@@ -411,7 +420,8 @@
     }
     const customer = Object.fromEntries(new FormData(checkoutForm));
     const items = [...cart].map(([id, quantity]) => ({ id, quantity }));
-    const payload = JSON.stringify({ customer, items });
+    const quotedTotalKopecks = Math.round(cartTotal() * 100);
+    const payload = JSON.stringify({ customer, items, quotedTotalKopecks });
     if (orderAttempt?.payload !== payload) orderAttempt = { payload, id: crypto.randomUUID() };
     showCheckoutError();
     setOrderPending(true);
@@ -419,7 +429,7 @@
       const response = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requestId: orderAttempt.id, customer, items }),
+        body: JSON.stringify({ requestId: orderAttempt.id, customer, items, quotedTotalKopecks }),
         signal: AbortSignal.timeout(15000),
       });
       const result = await response.json();

@@ -132,6 +132,7 @@ h1,h2,h3,p{margin:0}
 .product-name{background:transparent;border:0;padding:0;text-align:left;color:inherit;font-weight:inherit;line-height:inherit}
 .product-name:hover{color:#a42162}
 .product-bottom{display:flex;align-items:center;justify-content:space-between;gap:7px;padding-top:14px}
+.stock-label{display:inline-block;width:fit-content;padding:4px 8px;border-radius:8px;background:#f3e7d8;color:#654333;font-size:.81rem;font-weight:650}
 .price{font-size:1.28rem;font-weight:750;color:var(--cocoa);white-space:nowrap}
 .price-request{color:var(--muted);font-size:.9rem;line-height:1.25}
 .add{border:0;background:#c82962;color:#fff8e9;min-width:42px;height:42px;padding-inline:9px;border-radius:50%;font-size:1.38rem;font-weight:550;line-height:1}
@@ -176,8 +177,10 @@ dialog::backdrop{background:#19251978}
 .stepper{display:flex;gap:4px;align-items:center;font-size:.88rem}
 .stepper button{min-width:36px;height:36px;padding:0;background:var(--paper);border:1px solid var(--line);color:var(--cocoa);border-radius:50%;font-weight:750}
 .stepper button:hover{background:var(--pink)}
+.stepper button:disabled,.bag-footer button:disabled{opacity:.55;cursor:default}
 .bag-footer{border-top:1px solid var(--line);padding:18px 22px 25px}
 .bag-summary{display:flex;justify-content:space-between;margin-bottom:11px}
+.stock-message{margin-bottom:10px;color:#79503d;font-size:.88rem}
 .bag-footer .button{width:100%}
 .bag-secondary{display:block;width:fit-content;padding:6px 0;border:0;background:transparent;color:var(--cocoa);font-size:.875rem;text-decoration:underline;text-underline-offset:3px}
 .bag-secondary:hover{color:#a91d51}
