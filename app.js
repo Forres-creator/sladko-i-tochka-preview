@@ -1,10 +1,10 @@
 (() => {
   "use strict";
 
-  const products = window.catalogProducts;
+  let products = window.catalogProducts;
   const categories = window.catalogCategories;
   const categoryById = new Map(categories.map(category => [category.id, category]));
-  const productById = new Map(products.map(product => [product.id, product]));
+  const productById = new Map();
   const byId = id => document.getElementById(id);
   const grid = byId("products");
   const featuredGrid = byId("featured-products");
@@ -27,12 +27,20 @@
   const formatPrice = price => price === null ? "Цена по запросу" : money.format(price);
   const outOfStockLabel = "Нет в наличии";
   const normalize = value => value.toLowerCase().replaceAll("ё", "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-  const searchText = new Map(products.map(product => [
-    product.id, normalize(`${product.name} ${product.original || ""} ${product.barcode || ""} ${product.id} ${categoryById.get(product.category).name}`),
-  ]));
-  const counts = new Map(categories.map(category => [
-    category.id, products.filter(product => product.category === category.id).length,
-  ]));
+  const searchText = new Map();
+  const counts = new Map();
+  function indexCatalog() {
+    productById.clear();
+    searchText.clear();
+    counts.clear();
+    for (const product of products) {
+      productById.set(product.id, product);
+      const category = categoryById.get(product.category);
+      searchText.set(product.id, normalize(`${product.name} ${product.original || ""} ${product.barcode || ""} ${product.id} ${category.name}`));
+      counts.set(category.id, (counts.get(category.id) || 0) + 1);
+    }
+  }
+  indexCatalog();
   let activeCategory = "all";
   let limit = pageSize;
   let toastTimer;
@@ -108,6 +116,7 @@
   }
 
   function makeShowcase() {
+    featuredGrid.replaceChildren();
     const suggested = ["56", "563", "408", "831"];
     for (const id of suggested) {
       const product = productById.get(id);
@@ -116,6 +125,7 @@
   }
 
   function makeFilters() {
+    byId("filters").replaceChildren();
     for (const category of [{ id: "all", name: "Все товары" }, ...categories]) {
       if (category.id !== "all" && !counts.get(category.id)) continue;
       const filter = button("filter", category.name, () => chooseCategory(category.id));
@@ -221,7 +231,8 @@
     }
     content.append(photo, copy);
     byId("detail-body").replaceChildren(content);
-    detail.showModal();
+    detail.dataset.productId = product.id;
+    if (!detail.open) detail.showModal();
   }
 
   function showQuantity(element, product) {
@@ -261,6 +272,33 @@
 
   function cartHasUnavailableItems() {
     return [...cart.keys()].some(id => productById.get(id).outOfStock);
+  }
+
+  function refreshCatalog(nextProducts) {
+    const openProduct = detail.open ? productById.get(detail.dataset.productId) : null;
+    products = nextProducts;
+    window.catalogProducts = products;
+    indexCatalog();
+    for (const id of cart.keys()) {
+      const product = productById.get(id);
+      if (!product || product.price === null && !product.outOfStock) cart.delete(id);
+    }
+    saveCart();
+    if (activeCategory !== "all" && !counts.get(activeCategory)) activeCategory = "all";
+    byId("catalog-total").textContent = formatCount(products.length);
+    makeShowcase();
+    makeFilters();
+    renderCatalog();
+    if (openProduct) {
+      const updated = productById.get(openProduct.id);
+      if (!updated) detail.close();
+      else if (JSON.stringify(openProduct) !== JSON.stringify(updated)) openDetail(updated);
+    }
+    if (bag.open && !byId("bag-items").hidden) renderBag();
+    if (bag.open && !byId("checkout").hidden) {
+      if (!cart.size || cartHasUnavailableItems()) showBagStep("basket");
+      else byId("checkout-total").textContent = money.format(cartTotal());
+    }
   }
 
   function renderCartSummary() {
@@ -493,4 +531,5 @@
   makeFilters();
   renderCatalog();
   renderCartSummary();
+  if (demoCheckout) window.addEventListener("sladko-catalog-updated", event => refreshCatalog(event.detail));
 })();
