@@ -454,19 +454,19 @@
   });
   checkoutForm.addEventListener("submit", async event => {
     event.preventDefault();
-    if (sendingOrder || !cart.size || cartHasUnavailableItems()) return;
+    if (sendingOrder || !cart.size || cartHasUnavailableItems() || !checkoutForm.reportValidity()) return;
     if (demoCheckout) {
-      showOrderConfirmation("Готово. Это демонстрация оформления, данные остались на этой странице.");
+      showOrderConfirmation("Тестовый заказ оформлен. Данные не отправлялись.");
       return;
     }
     if (location.protocol === "file:") {
       showCheckoutError("Оформление доступно в версии витрины, открытой через сервер.");
       return;
     }
-    const customer = Object.fromEntries(new FormData(checkoutForm));
+    const { consentVersion, ...customer } = Object.fromEntries(new FormData(checkoutForm));
     const items = [...cart].map(([id, quantity]) => ({ id, quantity }));
     const quotedTotalKopecks = Math.round(cartTotal() * 100);
-    const payload = JSON.stringify({ customer, items, quotedTotalKopecks });
+    const payload = JSON.stringify({ customer, items, quotedTotalKopecks, consentVersion });
     if (orderAttempt?.payload !== payload) orderAttempt = { payload, id: crypto.randomUUID() };
     showCheckoutError();
     setOrderPending(true);
@@ -474,7 +474,7 @@
       const response = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requestId: orderAttempt.id, customer, items, quotedTotalKopecks }),
+        body: JSON.stringify({ requestId: orderAttempt.id, customer, items, quotedTotalKopecks, consentVersion }),
         signal: AbortSignal.timeout(15000),
       });
       const result = await response.json();

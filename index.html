@@ -7,16 +7,16 @@
   <meta name="theme-color" content="#fff6e8">
   <title>Сладко и точка — новогодняя витрина сладостей</title>
   <link rel="icon" href="assets/brand.jpg" type="image/jpeg">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261206-privacy">
   <script src="categories.js" defer></script>
   <script src="catalog.js" defer></script>
   <script src="catalog-sync.js?v=20261205-fresh" defer></script>
-  <script src="app.js?v=20261205-price" defer></script>
+  <script src="app.js?v=20261206-privacy" defer></script>
 </head>
 <body data-checkout-mode="preview">
   <a class="skip" href="#catalog">К каталогу</a>
   <div class="topbar">
-    <div class="shell topbar-inner"><span>Магазин сладостей в Казани</span><a href="https://www.instagram.com/sladko.tchk/" target="_blank" rel="noopener noreferrer">@sladko.tchk</a></div>
+    <div class="shell topbar-inner">Магазин сладостей в Казани</div>
   </div>
   <header class="header" id="top">
     <div class="shell header-inner">
@@ -45,7 +45,7 @@
         </div>
         <div class="hero-art">
           <div class="hero-orbit" aria-hidden="true"></div>
-          <img class="hero-product" src="assets/seasonal-cutout.png" alt="" fetchpriority="high">
+          <img class="hero-product" src="assets/holiday-basket.webp" alt="Новогодняя корзина с Coca-Cola, Kinder Surprise, Kinder Joy, Kinder Bueno и Haribo" fetchpriority="high">
           <span class="sparkle sparkle-big" aria-hidden="true"></span><span class="sparkle sparkle-small" aria-hidden="true"></span>
         </div>
       </div>
@@ -100,14 +100,13 @@
       <div class="about-inner">
         <img src="assets/brand.jpg" alt="" width="150" height="150" loading="lazy">
         <div><h2 id="about-title">Сладко и точка.</h2><p>Сладости, напитки, снеки и подарки в Казани.</p></div>
-        <a class="button button-dark" href="https://www.instagram.com/sladko.tchk/" target="_blank" rel="noopener noreferrer">Мы в Instagram</a>
       </div>
     </section>
   </main>
 
   <footer class="shell footer">
     <span>Сладко и точка · Казань</span>
-    <div><a href="#top">Наверх</a></div>
+    <nav aria-label="Правовая информация"><a href="privacy.html">Политика конфиденциальности</a><a href="cookies.html">Cookie и данные браузера</a><a href="#top">Наверх</a></nav>
   </footer>
 
   <button id="bag-fab" class="bag-fab" type="button" hidden>
@@ -141,6 +140,11 @@
         <label for="order-phone">Номер телефона</label>
         <input id="order-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+7 (___) ___-__-__" maxlength="35" required>
         <div class="checkout-total bag-summary"><span>Итого</span><strong id="checkout-total"></strong></div>
+        <div class="checkout-consent">
+          <input id="order-consent" name="consentVersion" type="checkbox" value="2026-12-06-draft" required aria-describedby="order-privacy-links">
+          <label for="order-consent">Даю согласие на обработку персональных данных для оформления заказа.</label>
+          <p id="order-privacy-links"><a href="consent.html" target="_blank" rel="noopener">Текст согласия</a><a href="privacy.html" target="_blank" rel="noopener">Политика конфиденциальности</a></p>
+        </div>
         <p id="checkout-error" class="checkout-error" role="alert" hidden></p>
         <button id="checkout-submit" type="submit" class="button button-berry">Оформить заказ</button>
       </form>
