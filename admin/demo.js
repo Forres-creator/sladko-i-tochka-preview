@@ -12,12 +12,14 @@
   });
   const products = new Map(window.catalogProducts.map(product => [product.id, demoProduct(product)]));
   const demoStockEdits = new Set();
+  const demoPriceEdits = new Set();
   let stockSyncedAt;
   function applyPublicStock(catalog) {
     for (const product of catalog) {
-      if (demoStockEdits.has(product.id)) continue;
       const current = products.get(product.id) ?? demoProduct(product);
-      products.set(product.id, { ...current, stockQuantity: product.stockQuantity, outOfStock: product.outOfStock });
+      const stock = demoStockEdits.has(product.id) ? current : product;
+      const price = demoPriceEdits.has(product.id) ? current.price : product.price;
+      products.set(product.id, { ...current, stockQuantity: stock.stockQuantity, outOfStock: stock.outOfStock, price });
     }
     stockSyncedAt = new Date().toISOString();
   }
@@ -64,7 +66,10 @@
         const product = products.get(id);
         return { ...product, price: verifyPrice(priceKopecks), revision: product.revision + 1 };
       });
-      for (const product of changed) products.set(product.id, product);
+      for (const product of changed) {
+        demoPriceEdits.add(product.id);
+        products.set(product.id, product);
+      }
       return { products: inventoryDetails(changed) };
     }
     if ((method === "POST" && pathname === "/products") || (method === "PATCH" && pathname.startsWith("/products/"))) {
@@ -76,6 +81,7 @@
       if (image && !/^data:image\/(?:jpeg|png|webp);base64,/.test(image)) throw new Error("Выберите фото JPG, PNG или WebP.");
       const product = { ...existing, id, name: name.trim(), category, barcode: barcode.trim(), outOfStock, hidden,
         price: verifyPrice(priceKopecks), revision: (existing?.revision ?? 0) + 1 };
+      if (existing?.price !== product.price) demoPriceEdits.add(id);
       if (Boolean(existing?.outOfStock) !== outOfStock) {
         demoStockEdits.add(id);
         if (outOfStock) product.stockQuantity = 0;
