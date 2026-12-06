@@ -12,13 +12,18 @@
   });
   const products = new Map(window.catalogProducts.map(product => [product.id, demoProduct(product)]));
   const demoStockEdits = new Set();
-  const demoPriceEdits = new Set();
+  const publishedPrices = new Map();
+  const demoPriceEdits = new Map();
+  const priceHoldMs = 3 * 60 * 1000;
   let stockSyncedAt;
+  let priceRevision = 0;
   function applyPublicStock(catalog) {
+    const now = Date.now();
     for (const product of catalog) {
       const current = products.get(product.id) ?? demoProduct(product);
       const stock = demoStockEdits.has(product.id) ? current : product;
-      const price = demoPriceEdits.has(product.id) ? current.price : product.price;
+      publishedPrices.set(product.id, product.price);
+      const price = (demoPriceEdits.get(product.id) ?? 0) > now ? current.price : product.price;
       products.set(product.id, { ...current, stockQuantity: stock.stockQuantity, outOfStock: stock.outOfStock, price });
     }
     stockSyncedAt = new Date().toISOString();
@@ -27,7 +32,15 @@
   window.addEventListener("sladko-catalog-updated", event => applyPublicStock(event.detail));
   function stockStatus() {
     if (!stockSyncedAt) return { phase: "syncing" };
-    return { phase: "synced", lastSuccessAt: stockSyncedAt, stockVersion: JSON.stringify([stockSyncedAt, [...demoOrders.quantities()]]) };
+    const now = Date.now();
+    for (const [id, expires] of demoPriceEdits) {
+      if (expires > now) continue;
+      demoPriceEdits.delete(id);
+      if (!publishedPrices.has(id)) continue;
+      products.set(id, { ...products.get(id), price: publishedPrices.get(id) });
+      priceRevision++;
+    }
+    return { phase: "synced", lastSuccessAt: stockSyncedAt, stockVersion: JSON.stringify([stockSyncedAt, priceRevision, [...demoOrders.quantities()]]) };
   }
   function inventoryDetails(items) {
     const reserved = demoOrders.quantities();
@@ -51,8 +64,9 @@
     const { pathname, searchParams } = new URL(route, "https://demo.invalid/");
     if (method === "GET") {
       if (pathname === "/catalog") {
+        const kontur = stockStatus();
         const catalog = [...products.values()].sort((a, b) => catalogOrder.compare(a.name, b.name));
-        return { categories, products: inventoryDetails(catalog), kontur: stockStatus(), ...newCount() };
+        return { categories, products: inventoryDetails(catalog), kontur, ...newCount() };
       }
       if (pathname === "/kontur") return stockStatus();
       if (pathname === "/orders/count") return newCount();
@@ -67,7 +81,7 @@
         return { ...product, price: verifyPrice(priceKopecks), revision: product.revision + 1 };
       });
       for (const product of changed) {
-        demoPriceEdits.add(product.id);
+        demoPriceEdits.set(product.id, Date.now() + priceHoldMs);
         products.set(product.id, product);
       }
       return { products: inventoryDetails(changed) };
@@ -81,7 +95,7 @@
       if (image && !/^data:image\/(?:jpeg|png|webp);base64,/.test(image)) throw new Error("Выберите фото JPG, PNG или WebP.");
       const product = { ...existing, id, name: name.trim(), category, barcode: barcode.trim(), outOfStock, hidden,
         price: verifyPrice(priceKopecks), revision: (existing?.revision ?? 0) + 1 };
-      if (existing?.price !== product.price) demoPriceEdits.add(id);
+      if (existing?.price !== product.price) demoPriceEdits.set(id, Date.now() + priceHoldMs);
       if (Boolean(existing?.outOfStock) !== outOfStock) {
         demoStockEdits.add(id);
         if (outOfStock) product.stockQuantity = 0;

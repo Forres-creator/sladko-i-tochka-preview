@@ -28,7 +28,7 @@
   const stockAmount = new Intl.NumberFormat("ru-RU");
   const availableStock = product => product.availableQuantity ?? product.stockQuantity;
   const isUnavailable = product => Boolean(product.outOfStock) || (Number.isFinite(availableStock(product)) && availableStock(product) < 1);
-  const usesKonturPrice = product => Boolean(product?.konturId && !product.manualPrice);
+  const usesKonturPrice = product => Boolean(product?.konturId);
 
   function node(tag, className, value) {
     const element = document.createElement(tag);
@@ -336,7 +336,6 @@
     byId("product-name").value = product?.name ?? "";
     byId("product-category").value = product?.category ?? byId("category-filter").value;
     byId("product-price").value = priceText(product?.price ?? null);
-    byId("product-manual-price").checked = product?.manualPrice === true;
     updatePriceSource();
     byId("product-barcode").value = product?.barcode ?? "";
     byId("product-hidden").checked = product?.hidden === true;
@@ -352,11 +351,9 @@
 
   function updatePriceSource() {
     const linked = Boolean(editingProduct?.konturId);
-    const advertised = linked && !byId("product-manual-price").checked;
-    byId("product-price-source").hidden = !linked;
     const konturPrice = editingProduct?.konturPrice;
     const sourcePrice = Number.isFinite(konturPrice) ? `В Контур.Маркете ${currency.format(konturPrice)}.` : "Цена берётся из Контур.Маркета.";
-    message("price-source-hint", linked ? (advertised ? `${sourcePrice} Цена обновится при ближайшей сверке.` : "Эта цена действует на сайте до отключения настройки.") : "");
+    message("price-source-hint", linked ? `${sourcePrice} Цена обновится при ближайшей сверке.` : "");
   }
 
   function releasePhoto() {
@@ -557,12 +554,6 @@
   for (const close of document.querySelectorAll("[data-close]")) close.addEventListener("click", () => byId(close.dataset.close).close());
   byId("add-product").addEventListener("click", () => showProductEditor());
   byId("product-editor").addEventListener("close", releasePhoto);
-  byId("product-manual-price").addEventListener("change", event => {
-    if (!event.currentTarget.checked && editingProduct?.konturId) {
-      byId("product-price").value = priceText(Object.hasOwn(editingProduct, "konturPrice") ? editingProduct.konturPrice : editingProduct.price);
-    }
-    updatePriceSource();
-  });
   byId("product-photo").addEventListener("change", event => {
     releasePhoto();
     const [file] = event.currentTarget.files;
@@ -587,7 +578,7 @@
       const image = await readPhoto(input.photo?.size ? input.photo : null);
       const body = {
         name: input.name, category: input.category, barcode: input.barcode, priceKopecks: parsePrice(input.price),
-        manualPrice: input.manualPrice === "on", hidden: input.hidden === "on", outOfStock: input.outOfStock === "on", image, revision: item?.revision,
+        hidden: input.hidden === "on", outOfStock: input.outOfStock === "on", image, revision: item?.revision,
       };
       const { product, publication } = await api(item ? `products/${item.id}` : "products", item ? "PATCH" : "POST", body);
       if (!item) {

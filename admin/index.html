@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Демо админки — Сладко и точка</title>
   <link rel="icon" href="../assets/brand.jpg">
-  <link rel="stylesheet" href="style.css?v=20261206-kontur-prices">
+  <link rel="stylesheet" href="style.css?v=20261206-price-sync">
   <meta name="robots" content="noindex, nofollow">
   <script src="../categories.js" defer></script>
   <script src="../catalog.js" defer></script>
-  <script src="../catalog-sync.js?v=20261206-kontur-prices" defer></script>
-  <script src="../demo-orders.js?v=20261206-kontur-prices" defer></script>
-  <script src="demo.js?v=20261206-kontur-prices" defer></script>
-  <script src="app.js?v=20261206-kontur-prices" defer></script>
+  <script src="../catalog-sync.js?v=20261206-price-sync" defer></script>
+  <script src="../demo-orders.js?v=20261206-price-sync" defer></script>
+  <script src="demo.js?v=20261206-price-sync" defer></script>
+  <script src="app.js?v=20261206-price-sync" defer></script>
 </head>
 <body data-admin-demo="true">
   <p id="demo-error" class="error" role="alert" hidden></p>
@@ -85,7 +85,6 @@
         <div><label for="product-price">Цена, ₽</label><input id="product-price" name="price" inputmode="decimal" placeholder="По запросу"></div>
         <div><label for="product-barcode">Штрихкод</label><input id="product-barcode" name="barcode" inputmode="numeric" maxlength="14"></div>
       </div>
-      <label class="check-label" id="product-price-source" for="product-manual-price" hidden><input id="product-manual-price" name="manualPrice" type="checkbox" aria-describedby="price-source-hint"> Своя цена для сайта</label>
       <p class="muted availability-hint" id="price-source-hint" hidden></p>
       <label class="check-label" for="product-hidden"><input id="product-hidden" type="checkbox" name="hidden"> Скрыть с витрины</label>
       <label class="check-label" for="product-out-of-stock"><input id="product-out-of-stock" type="checkbox" name="outOfStock" aria-describedby="availability-hint"> Нет в наличии</label>
