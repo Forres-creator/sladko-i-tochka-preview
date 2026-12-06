@@ -14,7 +14,7 @@
   const demoStockEdits = new Set();
   const publishedPrices = new Map();
   const demoPriceEdits = new Map();
-  const priceHoldMs = 3 * 60 * 1000;
+  const priceHoldMs = 30_000;
   let stockSyncedAt;
   let priceRevision = 0;
   function applyPublicStock(catalog) {
