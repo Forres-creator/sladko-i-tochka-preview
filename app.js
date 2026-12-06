@@ -33,6 +33,8 @@
   const formatCount = count => `${count.toLocaleString("ru-RU")} ${forms[plural.select(count)]}`;
   const formatPrice = price => price === null ? "Цена по запросу" : money.format(price);
   const outOfStockLabel = "Нет в наличии";
+  const quantityLimit = product => product.outOfStock ? 0 : Math.min(99, Math.floor(product.stockQuantity ?? 99));
+  const availableText = product => `Осталось ${product.stockQuantity.toLocaleString("ru-RU")} шт.`;
   const normalize = value => value.toLowerCase().replaceAll("ё", "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   const searchText = new Map();
   const counts = new Map();
@@ -186,6 +188,7 @@
       bottom.append(add);
     }
     content.append(node("p", "product-meta", categoryById.get(product.category).name), heading, bottom);
+    if (!product.outOfStock && Number.isFinite(product.stockQuantity)) content.append(node("p", "product-meta", availableText(product)));
     tile.append(media, content);
     return tile;
   }
@@ -228,11 +231,16 @@
       copy.append(node("span", "stock-label", outOfStockLabel));
     } else {
       copy.append(node("strong", "price", formatPrice(product.price)));
+      if (Number.isFinite(product.stockQuantity)) copy.append(node("p", "product-meta", availableText(product)));
       if (product.price !== null) {
+        const detailBagLabel = () => cart.has(product.id) ? `В корзине: ${cart.get(product.id)}` : "В корзину";
         const add = button("button button-dark", "В корзину", () => {
           updateCart(product.id, 1);
-          add.textContent = `В корзине: ${cart.get(product.id)}`;
+          add.textContent = detailBagLabel();
+          add.disabled = (cart.get(product.id) ?? 0) >= quantityLimit(product);
         });
+        add.textContent = detailBagLabel();
+        add.disabled = (cart.get(product.id) ?? 0) >= quantityLimit(product);
         copy.append(add);
       }
     }
@@ -244,14 +252,16 @@
 
   function showQuantity(element, product) {
     const quantity = cart.get(product.id) || 0;
+    element.disabled = quantity >= quantityLimit(product);
     element.textContent = quantity ? `+ ${quantity}` : "+";
     element.classList.toggle("has-quantity", quantity > 0);
     element.setAttribute("aria-label", `Добавить в корзину: ${product.name}${quantity ? `, в корзине ${quantity}` : ""}`);
   }
 
   function updateCart(id, delta, showMessage = false) {
-    if (delta > 0 && productById.get(id).outOfStock) return;
-    const quantity = Math.max(0, Math.min(99, (cart.get(id) || 0) + delta));
+    const currentQuantity = cart.get(id) || 0;
+    if (delta > 0 && currentQuantity + delta > quantityLimit(productById.get(id))) return;
+    const quantity = Math.max(0, currentQuantity + delta);
     if (quantity) cart.set(id, quantity);
     else cart.delete(id);
     saveCart();
@@ -278,7 +288,7 @@
   }
 
   function cartHasUnavailableItems() {
-    return [...cart.keys()].some(id => productById.get(id).outOfStock);
+    return [...cart].some(([id, quantity]) => quantity > quantityLimit(productById.get(id)));
   }
 
   function refreshCatalog(nextProducts) {
@@ -331,7 +341,10 @@
       const copy = node("div");
       copy.append(node("p", "bag-item-name", product.name));
       if (product.outOfStock) copy.append(node("span", "stock-label", outOfStockLabel));
-      else copy.append(node("p", "bag-item-price", money.format(product.price)));
+      else {
+        copy.append(node("p", "bag-item-price", money.format(product.price)));
+        if (quantity > quantityLimit(product)) copy.append(node("span", "stock-label", availableText(product)));
+      }
       const stepper = node("div", "stepper");
       for (const [delta, label, symbol] of [[-1, "Уменьшить количество", "−"], [1, "Увеличить количество", "+"]]) {
         if (delta === 1) stepper.append(node("span", "", quantity));
@@ -339,7 +352,7 @@
           updateCart(id, delta);
           renderBag({ id, delta });
         });
-        step.disabled = delta > 0 && Boolean(product.outOfStock);
+        step.disabled = delta > 0 && quantity >= quantityLimit(product);
         step.setAttribute("aria-label", `${label}: ${product.name}`);
         if (focusedItem?.id === id && focusedItem.delta === delta) refocus = step;
         stepper.append(step);
@@ -538,5 +551,28 @@
   makeFilters();
   renderCatalog();
   renderCartSummary();
-  if (demoCheckout) window.addEventListener("sladko-catalog-updated", event => refreshCatalog(event.detail));
+  if (demoCheckout) {
+    window.addEventListener("sladko-catalog-updated", event => refreshCatalog(event.detail));
+  } else if (location.protocol === "http:" || location.protocol === "https:") {
+    let tag;
+    let checking = false;
+    async function checkCatalog() {
+      if (document.hidden || checking) return;
+      checking = true;
+      try {
+        const headers = tag ? { "If-None-Match": tag } : {};
+        const response = await fetch("/api/catalog", { headers, cache: "no-store", signal: AbortSignal.timeout(3500) });
+        if (!response.ok) return;
+        const catalog = await response.json();
+        if (JSON.stringify(catalog) !== JSON.stringify(products)) refreshCatalog(catalog);
+        tag = response.headers.get("ETag");
+      } catch {
+        // Keep the last available catalog until the server responds again.
+      } finally {
+        checking = false;
+      }
+    }
+    setInterval(checkCatalog, 4000);
+    document.addEventListener("visibilitychange", checkCatalog);
+  }
 })();
