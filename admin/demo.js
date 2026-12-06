@@ -25,22 +25,7 @@
   window.addEventListener("sladko-catalog-updated", event => applyPublicStock(event.detail));
   const stockStatus = () => stockSyncedAt ? { phase: "synced", lastSuccessAt: stockSyncedAt } : { phase: "syncing" };
   const catalogOrder = new Intl.Collator("ru", { numeric: true });
-  const exampleItem = (id, quantity) => {
-    const product = products.get(id);
-    return { name: product.name, quantity, unitPriceKopecks: Math.round(product.price * 100) };
-  };
-  const makeOrder = (id, status, items) => ({
-    id, status, items,
-    created_at: new Date(Date.now() - (104 - id) * 3600000).toISOString(),
-    ...demoOrders.contact,
-    total_kopecks: items.reduce((total, item) => total + item.quantity * item.unitPriceKopecks, 0),
-  });
-  const exampleOrders = [
-    makeOrder(103, "new", [exampleItem("847", 1), exampleItem("475", 2)]),
-    makeOrder(102, "in_progress", [exampleItem("476", 3)]),
-  ];
-  const orders = () => [...demoOrders.list(), ...exampleOrders];
-  const newCount = () => ({ newOrders: orders().filter(order => order.status === "new").length });
+  const newCount = () => ({ newOrders: demoOrders.list().filter(order => order.status === "new").length });
 
   function verifyPrice(kopecks) {
     if (kopecks !== null && (!Number.isInteger(kopecks) || kopecks < 0 || kopecks > 100000000)) {
@@ -59,7 +44,7 @@
       if (pathname === "/orders/count") return newCount();
       if (pathname === "/orders") {
         const status = searchParams.get("status");
-        return { orders: orders().filter(order => status === "all" || order.status === status), next: null, ...newCount() };
+        return { orders: demoOrders.list().filter(order => status === "all" || order.status === status), next: null, ...newCount() };
       }
     }
     if (method === "PATCH" && pathname === "/prices") {
@@ -95,11 +80,6 @@
     if (method === "PATCH" && pathname.startsWith("/orders/")) {
       const id = pathname.slice("/orders/".length);
       if (demoOrders.updateStatus(id, body.status)) return newCount();
-      const order = exampleOrders.find(item => String(item.id) === id);
-      if (order) {
-        order.status = body.status;
-        return newCount();
-      }
     }
     throw new Error("Это действие недоступно в демоверсии.");
   };

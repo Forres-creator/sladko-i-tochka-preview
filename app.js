@@ -13,9 +13,11 @@
   const floatingBag = byId("bag-fab");
   const checkoutForm = byId("checkout-form");
   const demoCheckout = document.body.dataset.checkoutMode === "preview";
+  const checkoutServer = document.body.dataset.checkoutServer;
+  const publicCatalog = demoCheckout || Boolean(checkoutServer);
   const demoOrders = demoCheckout && window.sladkoDemoOrders;
   let products = window.catalogProducts;
-  if (demoCheckout && window.catalogReady) {
+  if (publicCatalog && window.catalogReady) {
     byId("result-count").textContent = "Загружаем цены и наличие…";
     byId("bag-open").disabled = true;
     products = await window.catalogReady;
@@ -379,17 +381,7 @@
     byId("checkout").hidden = step !== "checkout";
     byId("checkout-success").hidden = step !== "success";
     if (step === "basket") renderBag();
-    if (step === "checkout") {
-      byId("checkout-total").textContent = money.format(cartTotal());
-      if (demoOrders) {
-        const { last_name, first_name, middle_name, phone } = demoOrders.contact;
-        for (const [id, value] of [["last-name", last_name], ["first-name", first_name], ["middle-name", middle_name], ["phone", phone]]) {
-          const field = byId(`order-${id}`);
-          field.value = value;
-          field.readOnly = true;
-        }
-      }
-    }
+    if (step === "checkout") byId("checkout-total").textContent = money.format(cartTotal());
   }
 
   function showCheckoutError(message = "") {
@@ -461,17 +453,17 @@
     if (!cart.size || cartHasUnavailableItems()) return;
     showCheckoutError();
     showBagStep("checkout");
-    byId(demoOrders ? "order-consent" : "order-last-name").focus();
+    byId("order-last-name").focus();
   });
   byId("checkout-back").addEventListener("click", () => {
     showBagStep("basket");
     byId("checkout-start").focus();
   });
   byId("checkout-done").addEventListener("click", () => bag.close());
-  const checkoutLabel = demoCheckout ? "Оформить тестовый заказ" : "Оформить заказ";
+  const checkoutLabel = "Оформить заказ";
   if (demoCheckout) {
     document.querySelector(".checkout-intro").textContent = demoOrders
-      ? "В форме указаны вымышленные контакты. Тестовый заказ появится в демо-админке в этом браузере."
+      ? "Введите ФИО и телефон. Заказ и контакты сохранятся только в этом браузере для проверки."
       : "Это демоверсия. Для проверки формы используйте вымышленные имя и телефон.";
     byId("checkout-submit").textContent = checkoutLabel;
   }
@@ -481,9 +473,14 @@
   checkoutForm.addEventListener("submit", async event => {
     event.preventDefault();
     if (sendingOrder || !cart.size || cartHasUnavailableItems() || !checkoutForm.reportValidity()) return;
+    const { consentVersion, ...customer } = Object.fromEntries(new FormData(checkoutForm));
     if (demoCheckout) {
       if (!demoOrders) {
         showOrderConfirmation("Тестовый заказ оформлен. Данные не отправлялись.");
+        return;
+      }
+      if (!customer.lastName.trim() || !customer.firstName.trim() || !/^\d{10,15}$/.test(customer.phone.replace(/\D/g, ""))) {
+        showCheckoutError("Укажите имя, фамилию и номер телефона.");
         return;
       }
       try {
@@ -491,7 +488,7 @@
           const product = productById.get(id);
           return { name: product.name, quantity, unitPriceKopecks: Math.round(product.price * 100) };
         });
-        const order = demoOrders.create(items);
+        const order = demoOrders.create(items, customer);
         byId("checkout-admin").hidden = false;
         showOrderConfirmation(`Тестовый заказ № ${order.number} появился в демо-админке.`);
       } catch {
@@ -503,7 +500,6 @@
       showCheckoutError("Оформление доступно в версии витрины, открытой через сервер.");
       return;
     }
-    const { consentVersion, ...customer } = Object.fromEntries(new FormData(checkoutForm));
     const items = [...cart].map(([id, quantity]) => ({ id, quantity }));
     const quotedTotalKopecks = Math.round(cartTotal() * 100);
     const payload = JSON.stringify({ customer, items, quotedTotalKopecks, consentVersion });
@@ -511,7 +507,8 @@
     showCheckoutError();
     setOrderPending(true);
     try {
-      const response = await fetch("/api/orders", {
+      const endpoint = checkoutServer ? new URL("/api/orders", checkoutServer) : "/api/orders";
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ requestId: orderAttempt.id, customer, items, quotedTotalKopecks, consentVersion }),
@@ -578,7 +575,7 @@
   makeFilters();
   renderCatalog();
   renderCartSummary();
-  if (demoCheckout) {
+  if (publicCatalog) {
     window.addEventListener("sladko-catalog-updated", event => refreshCatalog(event.detail));
   } else if (location.protocol === "http:" || location.protocol === "https:") {
     let tag;

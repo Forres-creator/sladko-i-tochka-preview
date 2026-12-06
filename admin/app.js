@@ -394,9 +394,13 @@
     const summary = node("summary", "", `Заказ № ${order.number ?? order.id}`);
     summary.append(node("span", "muted", `${statuses[order.status]} · ${displayedAmount(order.total_kopecks)} · ${date.format(new Date(order.created_at))}`));
     const address = node("address");
-    const phone = node(demo ? "span" : "a", "", order.phone);
-    if (!demo) phone.href = `tel:${order.phone}`;
-    address.append(node("p", "", [order.last_name, order.first_name, order.middle_name].filter(Boolean).join(" ")), phone);
+    const name = [order.last_name, order.first_name, order.middle_name].filter(Boolean).join(" ");
+    address.append(node("p", "", name || "Контакты не указаны"));
+    if (order.phone) {
+      const phone = node(demo ? "span" : "a", "", order.phone);
+      if (!demo) phone.href = `tel:${order.phone}`;
+      address.append(phone);
+    }
     const items = node("ul");
     for (const item of order.items) items.append(node("li", "", `${item.name} × ${item.quantity} · ${displayedAmount(item.unitPriceKopecks * item.quantity)}`));
     const status = node("fieldset");
