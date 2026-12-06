@@ -23,7 +23,18 @@
   }
   window.catalogReady?.then(applyPublicStock);
   window.addEventListener("sladko-catalog-updated", event => applyPublicStock(event.detail));
-  const stockStatus = () => stockSyncedAt ? { phase: "synced", lastSuccessAt: stockSyncedAt } : { phase: "syncing" };
+  function stockStatus() {
+    if (!stockSyncedAt) return { phase: "syncing" };
+    return { phase: "synced", lastSuccessAt: stockSyncedAt, stockVersion: JSON.stringify([stockSyncedAt, [...demoOrders.quantities()]]) };
+  }
+  function inventoryDetails(items) {
+    const reserved = demoOrders.quantities();
+    return items.map(product => {
+      const reservedQuantity = reserved.get(product.id) ?? 0;
+      const availableQuantity = Number.isFinite(product.stockQuantity) ? Math.max(0, product.stockQuantity - reservedQuantity) : undefined;
+      return { ...product, reservedQuantity, availableQuantity };
+    });
+  }
   const catalogOrder = new Intl.Collator("ru", { numeric: true });
   const newCount = () => ({ newOrders: demoOrders.list().filter(order => order.status === "new").length });
 
@@ -34,11 +45,12 @@
     return kopecks === null ? null : kopecks / 100;
   }
 
-  window.adminDemoApi = (route, method, body) => {
+  window.adminDemoApi = async (route, method, body) => {
     const { pathname, searchParams } = new URL(route, "https://demo.invalid/");
     if (method === "GET") {
       if (pathname === "/catalog") {
-        return { categories, products: [...products.values()].sort((a, b) => catalogOrder.compare(a.name, b.name)), kontur: stockStatus(), ...newCount() };
+        const catalog = [...products.values()].sort((a, b) => catalogOrder.compare(a.name, b.name));
+        return { categories, products: inventoryDetails(catalog), kontur: stockStatus(), ...newCount() };
       }
       if (pathname === "/kontur") return stockStatus();
       if (pathname === "/orders/count") return newCount();
@@ -53,7 +65,7 @@
         return { ...product, price: verifyPrice(priceKopecks), revision: product.revision + 1 };
       });
       for (const product of changed) products.set(product.id, product);
-      return { products: changed };
+      return { products: inventoryDetails(changed) };
     }
     if ((method === "POST" && pathname === "/products") || (method === "PATCH" && pathname.startsWith("/products/"))) {
       const id = method === "POST" ? crypto.randomUUID() : pathname.slice("/products/".length);
@@ -75,11 +87,11 @@
         delete product.photoOutline;
       }
       products.set(id, product);
-      return { product };
+      return { product: inventoryDetails([product])[0] };
     }
     if (method === "PATCH" && pathname.startsWith("/orders/")) {
       const id = pathname.slice("/orders/".length);
-      if (demoOrders.updateStatus(id, body.status)) return newCount();
+      if (await demoOrders.updateStatus(id, body.status, body.previousStatus)) return newCount();
     }
     throw new Error("Это действие недоступно в демоверсии.");
   };

@@ -24,6 +24,9 @@
     window.catalogProducts = products;
     byId("bag-open").disabled = false;
   }
+  let catalogBeforeDemoReservations = products;
+  let demoStockVersion;
+  if (demoOrders) products = applyDemoReservations(catalogBeforeDemoReservations, demoOrders.quantities());
   const detail = byId("detail");
   const pageSize = 24;
   const cartKey = "sladko-i-tochka-basket-v1";
@@ -321,6 +324,23 @@
     }
   }
 
+  function applyDemoReservations(catalog, reserved) {
+    return catalog.map(product => {
+      const quantity = reserved.get(product.id);
+      if (!quantity || !Number.isFinite(product.stockQuantity)) return product;
+      const stockQuantity = Math.max(0, product.stockQuantity - quantity);
+      return { ...product, stockQuantity, outOfStock: Boolean(product.outOfStock) || stockQuantity < 1 };
+    });
+  }
+
+  function refreshDemoReservations() {
+    const quantities = demoOrders.quantities();
+    const version = JSON.stringify([...quantities]);
+    if (version === demoStockVersion) return;
+    demoStockVersion = version;
+    refreshCatalog(applyDemoReservations(catalogBeforeDemoReservations, quantities));
+  }
+
   function renderCartSummary() {
     const count = [...cart.values()].reduce((sum, quantity) => sum + quantity, 0);
     const amount = money.format(cartTotal());
@@ -483,16 +503,21 @@
         showCheckoutError("Укажите имя, фамилию и номер телефона.");
         return;
       }
+      setOrderPending(true);
       try {
         const items = [...cart].map(([id, quantity]) => {
           const product = productById.get(id);
-          return { name: product.name, quantity, unitPriceKopecks: Math.round(product.price * 100) };
+          return { id, name: product.name, quantity, unitPriceKopecks: Math.round(product.price * 100) };
         });
-        const order = demoOrders.create(items, customer);
+        const order = await demoOrders.create(items, customer, catalogBeforeDemoReservations);
         byId("checkout-admin").hidden = false;
-        showOrderConfirmation(`Тестовый заказ № ${order.number} появился в демо-админке.`);
-      } catch {
-        showCheckoutError("Разрешите хранение данных сайта в браузере, чтобы сохранить тестовый заказ.");
+        const hold = order.items.some(item => item.reserved) ? " Товары в резерве на 30 минут." : "";
+        showOrderConfirmation(`Тестовый заказ № ${order.number} появился в демо-админке.${hold}`);
+        refreshDemoReservations();
+      } catch (error) {
+        showCheckoutError(error instanceof DOMException ? "Разрешите хранение данных сайта в браузере, чтобы сохранить тестовый заказ." : error.message);
+      } finally {
+        setOrderPending(false);
       }
       return;
     }
@@ -521,7 +546,8 @@
       }
       if (!Number.isSafeInteger(result.orderNumber)) throw new Error("Missing order number");
 
-      showOrderConfirmation(`Заказ № ${result.orderNumber} сохранён. Магазин свяжется с вами по указанному телефону.`);
+      const hold = result.reservedUntil ? " Товары с указанным остатком в резерве на 30 минут." : "";
+      showOrderConfirmation(`Заказ № ${result.orderNumber} сохранён.${hold} Магазин свяжется с вами по указанному телефону.`);
     } catch {
       showCheckoutError("Не получили ответ от сервера. Попробуйте отправить заказ ещё раз.");
     } finally {
@@ -576,7 +602,19 @@
   renderCatalog();
   renderCartSummary();
   if (publicCatalog) {
-    window.addEventListener("sladko-catalog-updated", event => refreshCatalog(event.detail));
+    window.addEventListener("sladko-catalog-updated", event => {
+      catalogBeforeDemoReservations = event.detail;
+      if (demoOrders) {
+        demoStockVersion = undefined;
+        refreshDemoReservations();
+      } else refreshCatalog(event.detail);
+    });
+    if (demoOrders) {
+      window.addEventListener("storage", event => {
+        if (event.key === null || demoOrders.isOrderKey(event.key)) refreshDemoReservations();
+      });
+      setInterval(refreshDemoReservations, 5000);
+    }
   } else if (location.protocol === "http:" || location.protocol === "https:") {
     let tag;
     let checking = false;

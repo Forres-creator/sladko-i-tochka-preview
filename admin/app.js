@@ -25,6 +25,8 @@
   let stockSyncedAt;
   let checkingStock = false;
   const stockAmount = new Intl.NumberFormat("ru-RU");
+  const availableStock = product => product.availableQuantity ?? product.stockQuantity;
+  const isUnavailable = product => Boolean(product.outOfStock) || (Number.isFinite(availableStock(product)) && availableStock(product) < 1);
 
   function node(tag, className, value) {
     const element = document.createElement(tag);
@@ -107,8 +109,8 @@
     return products.filter(product => {
       const text = normalize(`${product.name} ${product.id} ${product.barcode ?? ""}`);
       const matchesStatus = {
-        shown: !product.hidden, hidden: product.hidden, "in-stock": !product.hidden && !product.outOfStock,
-        "out-of-stock": product.outOfStock, all: true,
+        shown: !product.hidden, hidden: product.hidden, "in-stock": !product.hidden && !isUnavailable(product),
+        "out-of-stock": isUnavailable(product), all: true,
       }[visibility];
       return (!filter || product.category === filter) &&
         matchesStatus && terms.every(term => text.includes(term));
@@ -184,12 +186,13 @@
     try {
       const sync = await api("kontur");
       showKontur(sync);
-      if (!sync.lastSuccessAt || sync.lastSuccessAt === stockSyncedAt || editingCatalog()) return;
+      const version = sync.stockVersion ?? sync.lastSuccessAt;
+      if (!version || version === stockSyncedAt || editingCatalog()) return;
       const revision = catalogRevision;
       const data = await api("catalog");
       if (catalogRevision !== revision || byId("dashboard").hidden || currentView !== "products" || editingCatalog()) return;
       products = data.products;
-      stockSyncedAt = data.kontur?.lastSuccessAt;
+      stockSyncedAt = data.kontur?.stockVersion ?? data.kontur?.lastSuccessAt;
       showKontur(data.kontur);
       renderProducts();
     } catch {
@@ -274,9 +277,11 @@
     row.insertCell().textContent = categories.get(product.category);
     const stock = row.insertCell();
     stock.className = "inventory-cell";
-    if (Number.isFinite(product.stockQuantity)) stock.append(node("span", "inventory-count", `${stockAmount.format(product.stockQuantity)} шт.`));
-    if (product.outOfStock) stock.append(node("span", "product-stock", "Нет в наличии"));
-    else if (!Number.isFinite(product.stockQuantity)) stock.textContent = "—";
+    const quantity = availableStock(product);
+    if (Number.isFinite(quantity)) stock.append(node("span", "inventory-count", `${stockAmount.format(quantity)} шт.`));
+    if (isUnavailable(product)) stock.append(node("span", "product-stock", "Нет в наличии"));
+    else if (!Number.isFinite(quantity)) stock.textContent = "—";
+    if (product.reservedQuantity > 0) stock.append(node("small", "product-id", `В резерве ${stockAmount.format(product.reservedQuantity)} шт.`));
     row.insertCell().append(priceForm(product));
     const edit = node("button", "edit-product", "Править");
     edit.type = "button";
@@ -297,7 +302,7 @@
     byId("next-products").disabled = start + pageSize >= filtered.length;
     const shown = products.filter(product => !product.hidden);
     const availableCount = products.some(product => Number.isFinite(product.stockQuantity))
-      ? ` · В наличии ${shown.filter(product => !product.outOfStock).length}` : "";
+      ? ` · В наличии ${shown.filter(product => !isUnavailable(product)).length}` : "";
     byId("catalog-summary").textContent = `На витрине ${shown.length} из ${products.length}${availableCount}`;
     updateSelection(filtered);
   }
@@ -306,7 +311,7 @@
     const data = await api("catalog");
     catalogRevision++;
     products = data.products;
-    stockSyncedAt = data.kontur?.lastSuccessAt;
+    stockSyncedAt = data.kontur?.stockVersion ?? data.kontur?.lastSuccessAt;
     categories = new Map(data.categories.map(category => [category.id, category.name]));
     fillOptions(byId("category-filter"), categories, ["", "Все разделы"]);
     fillOptions(byId("product-category"), categories, ["", "Выберите раздел"]);
@@ -408,7 +413,13 @@
     const select = node("select");
     select.id = `order-${order.id}-status`;
     label.htmlFor = select.id;
-    fillOptions(select, Object.entries(statuses));
+    const activeOrder = order.status === "new" || order.status === "in_progress";
+    const options = Object.entries(statuses).filter(([value]) =>
+      !order.hasReservation || value === order.status || (activeOrder && value !== "new"));
+    fillOptions(select, options.map(([value, name]) => [value,
+      !demo && order.hasReservation && activeOrder && value === "completed" ? "Выполнен после списания" : name,
+    ]));
+    select.disabled = options.length === 1;
     select.value = order.status;
     select.addEventListener("change", async () => {
       select.disabled = true;
@@ -426,6 +437,11 @@
     });
     status.append(label, select);
     card.append(summary, address, items, status);
+    if (order.hasReservation && activeOrder) {
+      const hold = order.reservedUntil ? `Резерв до ${date.format(new Date(order.reservedUntil))}` : "Товары в резерве";
+      const hint = demo ? `${hold}.` : `${hold}. Перед завершением проведите продажу в Контур.Маркете.`;
+      card.append(node("p", "muted", hint));
+    }
     return card;
   }
 
@@ -473,7 +489,7 @@
   });
   byId("logout").addEventListener("click", async () => {
     if (demo) {
-      try { window.sladkoDemoOrders.clear(); }
+      try { await window.sladkoDemoOrders.clear(); }
       catch { notify("Браузер заблокировал очистку демо-заказов.", true); return; }
       location.reload();
       return;
@@ -491,7 +507,7 @@
   byId("refresh-orders").addEventListener("click", () => loadOrders());
   byId("more-orders").addEventListener("click", () => loadOrders({ append: true }));
   setInterval(() => {
-    if (catalogPreview || demo || byId("dashboard").hidden || document.hidden) return;
+    if (catalogPreview || byId("dashboard").hidden || document.hidden) return;
     if (currentView === "orders" && !byId("order-list").querySelector("details[open]") && byId("order-list").children.length <= 50) {
       loadOrders({ quiet: true });
     } else {
