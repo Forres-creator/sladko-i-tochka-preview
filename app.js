@@ -154,6 +154,16 @@
     activeCategory = id;
     limit = pageSize;
     renderCatalog();
+    const filters = byId("filters");
+    const selectedFilter = filters.querySelector('[aria-pressed="true"]');
+    if (selectedFilter && filters.scrollWidth > filters.clientWidth) {
+      const bounds = filters.getBoundingClientRect();
+      const selectedBounds = selectedFilter.getBoundingClientRect();
+      const offset = selectedBounds.left < bounds.left
+        ? selectedBounds.left - bounds.left - 4
+        : Math.max(0, selectedBounds.right - bounds.right + 4);
+      filters.scrollLeft += offset;
+    }
     if (move) document.getElementById("catalog").scrollIntoView();
   }
 
@@ -473,7 +483,7 @@
     if (!cart.size || cartHasUnavailableItems()) return;
     showCheckoutError();
     showBagStep("checkout");
-    byId("order-last-name").focus();
+    byId(window.matchMedia("(pointer: coarse)").matches ? "checkout-back" : "order-last-name").focus({ preventScroll: true });
   });
   byId("checkout-back").addEventListener("click", () => {
     showBagStep("basket");

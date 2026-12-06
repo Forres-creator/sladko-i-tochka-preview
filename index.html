@@ -2,17 +2,17 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="description" content="Сладко и точка — каталог сладостей, напитков, снеков и подарков в Казани.">
   <meta name="theme-color" content="#fff6e8">
   <title>Сладко и точка — новогодняя витрина сладостей</title>
   <link rel="icon" href="assets/brand.jpg" type="image/jpeg">
-  <link rel="stylesheet" href="style.css?v=20261206-reservations">
+  <link rel="stylesheet" href="style.css?v=20261206-mobile">
   <script src="categories.js" defer></script>
   <script src="catalog.js" defer></script>
-  <script src="catalog-sync.js?v=20261206-reservations" defer></script>
-  <script src="demo-orders.js?v=20261206-reservations" defer></script>
-  <script src="app.js?v=20261206-reservations" defer></script>
+  <script src="catalog-sync.js?v=20261206-mobile" defer></script>
+  <script src="demo-orders.js?v=20261206-mobile" defer></script>
+  <script src="app.js?v=20261206-mobile" defer></script>
 </head>
 <body data-checkout-mode="preview">
   <a class="skip" href="#catalog">К каталогу</a>
@@ -46,7 +46,10 @@
         </div>
         <div class="hero-art">
           <div class="hero-orbit" aria-hidden="true"></div>
-          <img class="hero-product" src="assets/holiday-basket.webp" alt="Новогодняя корзина с Coca-Cola, Kinder Surprise, Kinder Joy, Kinder Bueno и Haribo" fetchpriority="high">
+          <picture class="hero-picture">
+            <source media="(max-width: 600px)" srcset="assets/holiday-basket-mobile.webp">
+            <img class="hero-product" src="assets/holiday-basket.webp" alt="Новогодняя корзина с Coca-Cola, Kinder Surprise, Kinder Joy, Kinder Bueno и Haribo" fetchpriority="high">
+          </picture>
           <span class="sparkle sparkle-big" aria-hidden="true"></span><span class="sparkle sparkle-small" aria-hidden="true"></span>
         </div>
       </div>
@@ -81,7 +84,7 @@
           <p>Адвент-календари и праздничные наборы сладостей.</p>
           <button type="button" id="see-gifts" class="button button-dark">Выбрать подарок</button>
         </div>
-        <img src="assets/holiday-hero.png" alt="" width="1536" height="1024" loading="lazy">
+        <img src="assets/holiday-hero.webp" alt="" width="1200" height="800" loading="lazy">
       </div>
     </section>
 
