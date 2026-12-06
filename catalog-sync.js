@@ -1,6 +1,7 @@
 (() => {
   "use strict";
   const gitHubSource = "https://raw.githubusercontent.com/Forres-creator/sladko-i-tochka-preview/refs/heads/main/";
+  const pagesSource = new URL("./", document.currentScript.src);
   const base = window.catalogProducts;
   if (!Array.isArray(base)) return;
   const knownCategories = new Set(window.catalogCategories.map(category => category.id));
@@ -26,7 +27,7 @@
     checking = true;
     try {
       const statePath = `catalog-state.json?t=${Date.now()}`;
-      const responses = await Promise.allSettled([fetchState(`${gitHubSource}${statePath}`), fetchState(statePath)]);
+      const responses = await Promise.allSettled([fetchState(`${gitHubSource}${statePath}`), fetchState(new URL(statePath, pagesSource))]);
       const state = responses.reduce((latest, result) => {
         if (result.status !== "fulfilled") return latest;
         return !latest || result.value.publishedAt > latest.publishedAt ? result.value : latest;

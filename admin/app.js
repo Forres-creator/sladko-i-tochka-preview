@@ -21,6 +21,10 @@
   let orderLoad = 0;
   let noticeTimer;
   let publicationTimer;
+  let catalogRevision = 0;
+  let stockSyncedAt;
+  let checkingStock = false;
+  const stockAmount = new Intl.NumberFormat("ru-RU");
 
   function node(tag, className, value) {
     const element = document.createElement(tag);
@@ -44,6 +48,7 @@
 
   function revealLogin() {
     clearTimeout(publicationTimer);
+    catalogRevision++;
     for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
     products = [];
     selected.clear();
@@ -102,7 +107,8 @@
     return products.filter(product => {
       const text = normalize(`${product.name} ${product.id} ${product.barcode ?? ""}`);
       const matchesStatus = {
-        shown: !product.hidden, hidden: product.hidden, "out-of-stock": product.outOfStock, all: true,
+        shown: !product.hidden, hidden: product.hidden, "in-stock": !product.hidden && !product.outOfStock,
+        "out-of-stock": product.outOfStock, all: true,
       }[visibility];
       return (!filter || product.category === filter) &&
         matchesStatus && terms.every(term => text.includes(term));
@@ -120,6 +126,7 @@
   }
 
   function applyProducts(changes) {
+    catalogRevision++;
     const modified = new Map(changes.map(product => [product.id, product]));
     const known = new Set(products.map(product => product.id));
     products = [...changes.filter(product => !known.has(product.id)), ...products.map(product => modified.get(product.id) ?? product)];
@@ -156,6 +163,40 @@
       try { showPublication(await api("catalog-publication")); }
       catch { if (!byId("dashboard").hidden) schedulePublicationCheck(5000); }
     }, delay);
+  }
+
+  function showKontur(sync) {
+    if (!sync || sync.phase === "disabled") { message("kontur-status"); return; }
+    const result = sync.phase === "failed" ? sync.message : sync.lastSuccessAt ?
+      `Остатки сверены ${date.format(new Date(sync.lastSuccessAt))}${sync.conflicts ? ` · Не сопоставлено ${sync.conflicts}` : ""}` :
+      "Получаем товары и остатки…";
+    const label = `${demo ? "Витрина" : "Контур.Маркет"} · ${result}`;
+    if (byId("kontur-status").textContent !== label) message("kontur-status", label);
+  }
+
+  function editingCatalog() {
+    return Boolean(document.querySelector('dialog[open], .price-editor input:focus, .price-editor input[readonly], .price-editor button:enabled'));
+  }
+
+  async function refreshStock() {
+    if (checkingStock || catalogPreview || document.hidden || byId("dashboard").hidden || currentView !== "products") return;
+    checkingStock = true;
+    try {
+      const sync = await api("kontur");
+      showKontur(sync);
+      if (!sync.lastSuccessAt || sync.lastSuccessAt === stockSyncedAt || editingCatalog()) return;
+      const revision = catalogRevision;
+      const data = await api("catalog");
+      if (catalogRevision !== revision || byId("dashboard").hidden || currentView !== "products" || editingCatalog()) return;
+      products = data.products;
+      stockSyncedAt = data.kontur?.lastSuccessAt;
+      showKontur(data.kontur);
+      renderProducts();
+    } catch {
+      // Keep the last received catalog. The next check retries automatically.
+    } finally {
+      checkingStock = false;
+    }
   }
 
   function updatePhoto(image, product) {
@@ -228,10 +269,14 @@
     const copy = node("div");
     const productCode = /^\d+$/.test(product.id) ? `Код ${product.id}` : "Добавлен вручную";
     copy.append(node("div", "product-title", product.name), node("small", "product-id", product.hidden ? `${productCode} · скрыт` : productCode));
-    if (product.outOfStock) copy.append(node("span", "product-stock", "Нет в наличии"));
     description.append(thumb, copy);
     row.insertCell().append(description);
     row.insertCell().textContent = categories.get(product.category);
+    const stock = row.insertCell();
+    stock.className = "inventory-cell";
+    if (Number.isFinite(product.stockQuantity)) stock.append(node("span", "inventory-count", `${stockAmount.format(product.stockQuantity)} шт.`));
+    if (product.outOfStock) stock.append(node("span", "product-stock", "Нет в наличии"));
+    else if (!Number.isFinite(product.stockQuantity)) stock.textContent = "—";
     row.insertCell().append(priceForm(product));
     const edit = node("button", "edit-product", "Править");
     edit.type = "button";
@@ -250,18 +295,24 @@
     byId("product-range").textContent = filtered.length ? `${start + 1}–${Math.min(start + pageSize, filtered.length)} из ${filtered.length}` : "0 товаров";
     byId("prev-products").disabled = page === 0;
     byId("next-products").disabled = start + pageSize >= filtered.length;
-    byId("catalog-summary").textContent = `На витрине ${products.filter(product => !product.hidden).length} из ${products.length}`;
+    const shown = products.filter(product => !product.hidden);
+    const availableCount = products.some(product => Number.isFinite(product.stockQuantity))
+      ? ` · В наличии ${shown.filter(product => !product.outOfStock).length}` : "";
+    byId("catalog-summary").textContent = `На витрине ${shown.length} из ${products.length}${availableCount}`;
     updateSelection(filtered);
   }
 
   async function loadCatalog() {
     const data = await api("catalog");
+    catalogRevision++;
     products = data.products;
+    stockSyncedAt = data.kontur?.lastSuccessAt;
     categories = new Map(data.categories.map(category => [category.id, category.name]));
     fillOptions(byId("category-filter"), categories, ["", "Все разделы"]);
     fillOptions(byId("product-category"), categories, ["", "Выберите раздел"]);
     updateNewCount(data.newOrders);
     showPublication(data.publication);
+    showKontur(data.kontur);
     if (!demo) byId("login").hidden = true;
     byId("dashboard").hidden = false;
     renderProducts();
@@ -277,6 +328,8 @@
     byId("product-barcode").value = product?.barcode ?? "";
     byId("product-hidden").checked = product?.hidden === true;
     byId("product-out-of-stock").checked = product?.outOfStock === true;
+    byId("product-out-of-stock").disabled = Boolean(product?.konturId);
+    byId("availability-hint").textContent = product?.konturId ? "Наличие обновляется из Контур.Маркета." : "Товар виден покупателям, покупка отключена.";
     updatePhoto(byId("product-photo-preview"), product);
     byId("product-photo-placeholder").hidden = Boolean(product?.photo);
     message("product-error");
@@ -338,7 +391,7 @@
     const card = node("details", "order");
     card.dataset.order = order.id;
     card.open = open;
-    const summary = node("summary", "", `Заказ № ${order.id}`);
+    const summary = node("summary", "", `Заказ № ${order.number ?? order.id}`);
     summary.append(node("span", "muted", `${statuses[order.status]} · ${displayedAmount(order.total_kopecks)} · ${date.format(new Date(order.created_at))}`));
     const address = node("address");
     const phone = node(demo ? "span" : "a", "", order.phone);
@@ -381,8 +434,8 @@
       const data = await api(`orders?${params}`);
       if (generation !== orderLoad || currentView !== "orders") return;
       updateNewCount(data.newOrders);
-      const open = new Set([...list.querySelectorAll("details[open]")].map(card => Number(card.dataset.order)));
-      const cards = data.orders.map(order => orderCard(order, open.has(order.id)));
+      const open = new Set([...list.querySelectorAll("details[open]")].map(card => card.dataset.order));
+      const cards = data.orders.map(order => orderCard(order, open.has(String(order.id))));
       if (append) list.append(...cards);
       else list.replaceChildren(...cards);
       nextOrders = data.next;
@@ -401,6 +454,7 @@
       else byId(`${name}-tab`).removeAttribute("aria-current");
     }
     if (view === "orders") loadOrders();
+    if (view === "products") refreshStock();
   }
 
   byId("login-form")?.addEventListener("submit", async event => {
@@ -415,6 +469,8 @@
   });
   byId("logout").addEventListener("click", async () => {
     if (demo) {
+      try { window.sladkoDemoOrders.clear(); }
+      catch { notify("Браузер заблокировал очистку демо-заказов.", true); return; }
       location.reload();
       return;
     }
@@ -431,13 +487,24 @@
   byId("refresh-orders").addEventListener("click", () => loadOrders());
   byId("more-orders").addEventListener("click", () => loadOrders({ append: true }));
   setInterval(() => {
-    if (catalogPreview || byId("dashboard").hidden || document.hidden) return;
+    if (catalogPreview || demo || byId("dashboard").hidden || document.hidden) return;
     if (currentView === "orders" && !byId("order-list").querySelector("details[open]") && byId("order-list").children.length <= 50) {
       loadOrders({ quiet: true });
     } else {
       api("orders/count").then(data => updateNewCount(data.newOrders)).catch(() => {});
     }
   }, 15000);
+  if (!catalogPreview) {
+    setInterval(refreshStock, 5000);
+    document.addEventListener("visibilitychange", refreshStock);
+  }
+  if (demo) {
+    window.addEventListener("storage", event => {
+      if (event.key !== null && !window.sladkoDemoOrders.isOrderKey(event.key)) return;
+      if (currentView === "orders") loadOrders();
+      else api("orders/count").then(data => updateNewCount(data.newOrders));
+    });
+  }
   for (const id of ["product-search", "category-filter", "visibility-filter"]) {
     byId(id).addEventListener("input", () => { page = 0; renderProducts(); });
   }
@@ -517,7 +584,9 @@
     finally { submit.disabled = false; }
   });
 
-  loadCatalog().catch(error => {
+  loadCatalog().then(() => {
+    if (demo && location.hash === "#orders") openView("orders");
+  }).catch(error => {
     if (demo) {
       message("demo-error", "Демо не загрузилось. Обновите страницу.");
       return;

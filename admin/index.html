@@ -5,12 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Демо админки — Сладко и точка</title>
   <link rel="icon" href="../assets/brand.jpg">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261206-demo-orders">
   <meta name="robots" content="noindex, nofollow">
   <script src="../categories.js" defer></script>
   <script src="../catalog.js" defer></script>
-  <script src="demo.js" defer></script>
-  <script src="app.js" defer></script>
+  <script src="../catalog-sync.js?v=20261206-demo-orders" defer></script>
+  <script src="../demo-orders.js?v=20261206-demo-orders" defer></script>
+  <script src="demo.js?v=20261206-demo-orders" defer></script>
+  <script src="app.js?v=20261206-demo-orders" defer></script>
 </head>
 <body data-admin-demo="true">
   <p id="demo-error" class="error" role="alert" hidden></p>
@@ -25,7 +27,7 @@
     </aside>
 
     <main class="content">
-      <p class="demo-banner">Демоверсия · заказы вымышлены. Изменения сбрасываются при обновлении страницы.</p>
+      <p class="demo-banner">Демоверсия. Остатки загружаются с витрины. Тестовые заказы сохраняются в этом браузере. Правки товаров сбрасываются при обновлении страницы.</p>
       <section id="products-panel" aria-labelledby="products-heading">
         <header class="panel-header">
           <div><h1 id="products-heading">Товары</h1><p id="catalog-summary" class="muted"></p></div>
@@ -35,11 +37,12 @@
           <span id="catalog-publication-status" role="status"></span>
           <button type="button" class="subtle" id="retry-publication" hidden>Повторить отправку</button>
         </div>
+        <p class="catalog-publication" id="kontur-status" role="status" hidden></p>
         <div class="list-panel">
           <div class="toolbar">
             <label class="search"><span class="visually-hidden">Поиск товаров</span><input id="product-search" type="search" placeholder="Название, код или штрихкод"></label>
             <label><span class="visually-hidden">Раздел каталога</span><select id="category-filter"><option value="">Все разделы</option></select></label>
-            <label><span class="visually-hidden">Показать товары</span><select id="visibility-filter"><option value="shown">На витрине</option><option value="out-of-stock">Нет в наличии</option><option value="hidden">Скрытые</option><option value="all">Все товары</option></select></label>
+            <label><span class="visually-hidden">Показать товары</span><select id="visibility-filter"><option value="shown">На витрине</option><option value="in-stock">В наличии</option><option value="out-of-stock">Нет в наличии</option><option value="hidden">Скрытые</option><option value="all">Все товары</option></select></label>
           </div>
           <div class="list-actions">
             <label class="check-label"><input id="select-filtered" type="checkbox"><span>Выбрать все найденные</span></label>
@@ -48,7 +51,7 @@
           </div>
           <div class="table-scroll">
             <table class="products-table">
-              <thead><tr><th scope="col"><span class="visually-hidden">Выбрать</span></th><th scope="col">Товар</th><th scope="col">Раздел</th><th scope="col">Цена, ₽</th><th scope="col"><span class="visually-hidden">Действия</span></th></tr></thead>
+              <thead><tr><th scope="col"><span class="visually-hidden">Выбрать</span></th><th scope="col">Товар</th><th scope="col">Раздел</th><th scope="col">Остаток</th><th scope="col">Цена, ₽</th><th scope="col"><span class="visually-hidden">Действия</span></th></tr></thead>
               <tbody id="product-rows"></tbody>
             </table>
           </div>

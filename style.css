@@ -206,6 +206,7 @@ dialog::backdrop{background:#19251978}
 #checkout-submit,.checkout-success .button{width:100%}
 .checkout :disabled,.bag-top :disabled{cursor:default;opacity:.65}
 .checkout-success p{margin:6px 0 18px;font-size:1.05rem}
+.checkout-success a.button{justify-content:center;margin-top:8px}
 .toast{position:fixed;z-index:5;left:50%;bottom:20px;transform:translate(-50%,12px);background:var(--cocoa);color:var(--white);padding:9px 17px;border-radius:999px;opacity:0;pointer-events:none;max-width:calc(100% - 20px);transition:opacity .18s,transform .18s}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 body:has(.bag-fab:not([hidden])) .toast{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 62px)}

@@ -68,6 +68,8 @@ td:last-child{width:1%;white-space:nowrap}
 .thumb img.cutout{width:auto;height:auto;max-width:100%;max-height:100%}
 .product-title{font-size:.97rem;font-weight:590;line-height:1.26}
 .product-id{display:block;color:var(--muted);font-size:.78rem;margin-top:3px}
+.inventory-cell{white-space:nowrap;color:var(--muted);font-size:.85rem}
+.inventory-count{color:var(--ink);font-weight:620;font-variant-numeric:tabular-nums}
 .product-stock{display:block;width:fit-content;margin-top:4px;padding:1px 6px;border-radius:4px;background:#faecde;color:#7e462b;font-size:.78rem;font-weight:580}
 .price-editor{display:flex;align-items:center;gap:6px}
 .price-editor input{width:115px;font-variant-numeric:tabular-nums}

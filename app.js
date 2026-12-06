@@ -13,6 +13,7 @@
   const floatingBag = byId("bag-fab");
   const checkoutForm = byId("checkout-form");
   const demoCheckout = document.body.dataset.checkoutMode === "preview";
+  const demoOrders = demoCheckout && window.sladkoDemoOrders;
   let products = window.catalogProducts;
   if (demoCheckout && window.catalogReady) {
     byId("result-count").textContent = "Загружаем цены и наличие…";
@@ -378,7 +379,17 @@
     byId("checkout").hidden = step !== "checkout";
     byId("checkout-success").hidden = step !== "success";
     if (step === "basket") renderBag();
-    if (step === "checkout") byId("checkout-total").textContent = money.format(cartTotal());
+    if (step === "checkout") {
+      byId("checkout-total").textContent = money.format(cartTotal());
+      if (demoOrders) {
+        const { last_name, first_name, middle_name, phone } = demoOrders.contact;
+        for (const [id, value] of [["last-name", last_name], ["first-name", first_name], ["middle-name", middle_name], ["phone", phone]]) {
+          const field = byId(`order-${id}`);
+          field.value = value;
+          field.readOnly = true;
+        }
+      }
+    }
   }
 
   function showCheckoutError(message = "") {
@@ -450,7 +461,7 @@
     if (!cart.size || cartHasUnavailableItems()) return;
     showCheckoutError();
     showBagStep("checkout");
-    byId("order-last-name").focus();
+    byId(demoOrders ? "order-consent" : "order-last-name").focus();
   });
   byId("checkout-back").addEventListener("click", () => {
     showBagStep("basket");
@@ -459,7 +470,9 @@
   byId("checkout-done").addEventListener("click", () => bag.close());
   const checkoutLabel = demoCheckout ? "Оформить тестовый заказ" : "Оформить заказ";
   if (demoCheckout) {
-    document.querySelector(".checkout-intro").textContent = "Это демоверсия. Для проверки формы используйте вымышленные имя и телефон.";
+    document.querySelector(".checkout-intro").textContent = demoOrders
+      ? "В форме указаны вымышленные контакты. Тестовый заказ появится в демо-админке в этом браузере."
+      : "Это демоверсия. Для проверки формы используйте вымышленные имя и телефон.";
     byId("checkout-submit").textContent = checkoutLabel;
   }
   bag.addEventListener("cancel", event => {
@@ -469,7 +482,21 @@
     event.preventDefault();
     if (sendingOrder || !cart.size || cartHasUnavailableItems() || !checkoutForm.reportValidity()) return;
     if (demoCheckout) {
-      showOrderConfirmation("Тестовый заказ оформлен. Данные не отправлялись.");
+      if (!demoOrders) {
+        showOrderConfirmation("Тестовый заказ оформлен. Данные не отправлялись.");
+        return;
+      }
+      try {
+        const items = [...cart].map(([id, quantity]) => {
+          const product = productById.get(id);
+          return { name: product.name, quantity, unitPriceKopecks: Math.round(product.price * 100) };
+        });
+        const order = demoOrders.create(items);
+        byId("checkout-admin").hidden = false;
+        showOrderConfirmation(`Тестовый заказ № ${order.number} появился в демо-админке.`);
+      } catch {
+        showCheckoutError("Разрешите хранение данных сайта в браузере, чтобы сохранить тестовый заказ.");
+      }
       return;
     }
     if (location.protocol === "file:") {
