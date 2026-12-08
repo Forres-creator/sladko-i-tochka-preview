@@ -416,7 +416,7 @@
 
   function showBagStep(step) {
     byId("bag-title").textContent = {
-      basket: "Корзина", checkout: "Оформление заказа", success: demoCheckout ? "Тестовый заказ" : "Заказ принят",
+      basket: "Корзина", checkout: "Оформление заказа", success: demoCheckout ? "Заказ сохранён" : "Заказ принят",
     }[step];
     for (const id of ["bag-items", "bag-footer"]) byId(id).hidden = step !== "basket";
     byId("checkout").hidden = step !== "checkout";
@@ -513,8 +513,8 @@
   const checkoutLabel = "Оформить заказ";
   if (demoCheckout) {
     document.querySelector(".checkout-intro").textContent = demoOrders
-      ? "Введите ФИО и телефон. Заказ и контакты сохранятся только в этом браузере для проверки."
-      : "Это демоверсия. Для проверки формы используйте вымышленные имя и телефон.";
+      ? "Введите ФИО, телефон и адрес. Заказ сохранится в этом браузере."
+      : "Укажите имя и телефон для оформления заказа.";
     byId("checkout-submit").textContent = checkoutLabel;
   }
   bag.addEventListener("cancel", event => {
@@ -529,7 +529,7 @@
     catch (error) { showCheckoutError(error.message); return; }
     if (demoCheckout) {
       if (!demoOrders) {
-        showOrderConfirmation("Тестовый заказ оформлен. Данные не отправлялись.");
+        showOrderConfirmation("Оформление завершено.");
         return;
       }
       if (!customer.lastName.trim() || !customer.firstName.trim() || !/^\d{10,15}$/.test(customer.phone.replace(/\D/g, ""))) {
@@ -545,10 +545,10 @@
         const order = await demoOrders.create(items, customer, catalogBeforeDemoReservations, deliveryInfo);
         byId("checkout-admin").hidden = false;
         const hold = order.items.some(item => item.reserved) ? " Товары в резерве на 30 минут." : "";
-        showOrderConfirmation(`Тестовый заказ № ${order.number} появился в демо-админке.${hold}`);
+        showOrderConfirmation(`Заказ № ${order.number} сохранён в этом браузере.${hold}`);
         refreshDemoReservations();
       } catch (error) {
-        showCheckoutError(error instanceof DOMException ? "Разрешите хранение данных сайта в браузере, чтобы сохранить тестовый заказ." : error.message);
+        showCheckoutError(error instanceof DOMException ? "Разрешите хранение данных сайта в браузере, чтобы сохранить заказ." : error.message);
       } finally {
         setOrderPending(false);
       }

@@ -205,6 +205,7 @@ dialog::backdrop{background:#19251978}
 .checkout-total{margin:5px 0 12px;padding-top:12px;border-top:1px solid var(--line)}
 .delivery-fields{min-width:0;margin:6px 0 12px;padding:12px;border:1px solid var(--line);border-radius:14px}
 .delivery-fields legend{padding-inline:6px;font-weight:650}
+#delivery-area{width:100%;min-height:44px;margin-bottom:10px;padding:8px 12px;border:1px solid #d6bea6;border-radius:12px;background:white;color:var(--ink)}
 .delivery-hint{margin-bottom:8px;color:var(--muted);font-size:.875rem}
 .delivery-suggestions{margin:0 0 9px;padding:0;list-style:none;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .delivery-suggestions li+li{border-top:1px solid var(--line)}
