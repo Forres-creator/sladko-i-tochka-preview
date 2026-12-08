@@ -7,13 +7,13 @@
   <meta name="theme-color" content="#fff6e8">
   <title>Сладко и точка — новогодняя витрина сладостей</title>
   <link rel="icon" href="assets/brand.jpg" type="image/jpeg">
-  <link rel="stylesheet" href="style.css?v=20261208-address">
+  <link rel="stylesheet" href="style.css?v=20261208-auto-delivery">
   <script src="categories.js" defer></script>
   <script src="catalog.js" defer></script>
-  <script src="delivery-checkout.js?v=20261208-address" defer></script>
-  <script src="catalog-sync.js?v=20261208-address" defer></script>
-  <script src="demo-orders.js?v=20261208-address" defer></script>
-  <script src="app.js?v=20261208-address" defer></script>
+  <script src="delivery-checkout.js?v=20261208-auto-delivery" defer></script>
+  <script src="catalog-sync.js?v=20261208-auto-delivery" defer></script>
+  <script src="demo-orders.js?v=20261208-auto-delivery" defer></script>
+  <script src="app.js?v=20261208-auto-delivery" defer></script>
 </head>
 <body data-checkout-mode="preview">
   <a class="skip" href="#catalog">К каталогу</a>
@@ -148,13 +148,9 @@
           <legend>Доставка</legend>
           <p id="delivery-tariffs" class="delivery-hint"></p>
           <label for="delivery-address">Адрес с номером дома</label>
-          <input id="delivery-address" type="search" autocomplete="off" maxlength="180" aria-controls="delivery-suggestions" aria-describedby="delivery-status" placeholder="Город, улица, дом">
+          <input id="delivery-address" type="search" autocomplete="off" maxlength="180" aria-controls="delivery-suggestions" aria-describedby="delivery-status" placeholder="Город или посёлок, улица, дом">
           <ul id="delivery-suggestions" class="delivery-suggestions" aria-label="Варианты адреса" hidden></ul>
           <p id="delivery-status" class="delivery-hint" role="status" hidden></p>
-          <div id="delivery-preview-area" hidden>
-            <label for="delivery-area">Зона доставки</label>
-            <select id="delivery-area"><option value="">Выберите зону</option><option value="city">Казань</option><option value="suburb">Ближайший пригород</option></select>
-          </div>
           <label for="delivery-details">Квартира, подъезд, этаж <span>(при необходимости)</span></label>
           <input id="delivery-details" type="text" autocomplete="address-line2" maxlength="120">
         </fieldset>

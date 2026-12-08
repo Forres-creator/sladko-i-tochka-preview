@@ -1,6 +1,11 @@
 (() => {
   "use strict";
 
+  const regionPrefix = /^(?:\d{6}[\s,]+)?(?:(?:респ(?:ублика)?\.?\s*)?татарстан|рт)(?=$|[\s,])[\s,]*/iu;
+  const previewLocality = /(?:^|,)\s*(?:\d{6}\s+)?(?:(?:г(?:ород)?|с(?:ело)?|д(?:еревня)?|п(?:ос(?:[её]лок)?|гт)?)\.?\s*)?(казань|осиново|высокая\s+гора|столбище|усады|куюки)(?=$|[\s,])/iu;
+  const houseNumber = /(?:^|[\s,])(?:д(?:ом)?\.?\s*)?\d{1,5}[а-яa-z]?(?:[/-]\d{1,5}[а-яa-z]?)?(?=$|\s*,|\s+(?:к(?:орпус)?|стр(?:оение)?)\.?\s*\d)/iu;
+  const addressKey = value => value.replace(regionPrefix, "").toLowerCase().replace(/ё/g, "е").replace(/[\s,.]+/g, "");
+
   window.createDeliveryCheckout = ({ demo, backend, formatPrice, onChange }) => {
     const byId = id => document.getElementById(id);
     const fields = byId("delivery-fields");
@@ -8,11 +13,12 @@
     const details = byId("delivery-details");
     const list = byId("delivery-suggestions");
     const status = byId("delivery-status");
-    const previewArea = byId("delivery-preview-area");
-    const area = byId("delivery-area");
     const url = path => backend ? new URL(path, backend) : path;
+    const outsideAreaMessage = "По этому адресу доставка недоступна.";
+    const deliveryMessages = { city: "Доставка по Казани", suburb: "Доставка в ближайший пригород" };
     let options;
     let selected;
+    let outsideArea = false;
     let timer;
     let pending;
 
@@ -23,11 +29,21 @@
 
     function updatePreviewAddress() {
       const value = address.value.trim();
-      const inKazan = /(?:^|,)\s*(?:\d{6}\s+)?(?:г(?:ород)?\.?\s+)?казань(?=$|[\s,])/iu.test(value);
-      const zone = inKazan ? "city" : area.value;
-      previewArea.hidden = !value || inKazan;
-      selected = value.length >= 5 && /\d/.test(value) && zone ? { address: value, zone } : undefined;
-      showStatus(selected ? (zone === "city" ? "Доставка по Казани" : "Доставка в ближайший пригород") : "");
+      // GitHub Pages checks locality names without sending the address to another service.
+      const locality = previewLocality.exec(value.replace(regionPrefix, ""))?.[1];
+      const hasHouseNumber = houseNumber.test(value);
+      const zone = locality?.toLowerCase() === "казань" ? "city" : "suburb";
+      outsideArea = hasHouseNumber && !locality;
+      selected = hasHouseNumber && locality ? { address: value, zone } : undefined;
+      showStatus(outsideArea ? "Не удалось определить зону доставки. Проверьте название города или посёлка." : selected ? deliveryMessages[zone] : "");
+      onChange();
+    }
+
+    function selectAddress(item) {
+      outsideArea = !item.zone;
+      selected = item.zone ? item : undefined;
+      showSuggestions([]);
+      showStatus(deliveryMessages[item.zone] || outsideAreaMessage);
       onChange();
     }
 
@@ -38,12 +54,9 @@
         button.type = "button";
         button.textContent = item.address;
         button.addEventListener("click", () => {
-          selected = item.zone ? item : undefined;
           address.value = item.address;
-          showSuggestions([]);
-          showStatus(item.zone === "city" ? "Доставка по Казани" : item.zone === "suburb" ? "Доставка в пригород" : "По этому адресу доставка недоступна.");
+          selectAddress(item);
           address.focus({ preventScroll: true });
-          onChange();
         });
         row.append(button);
         return row;
@@ -62,6 +75,12 @@
         const data = await response.json();
         if (controller.signal.aborted) return;
         if (!response.ok) throw new Error(data.message);
+        const key = addressKey(query);
+        const exactMatches = data.suggestions.filter(item => addressKey(item.address) === key);
+        if (exactMatches.length === 1) {
+          selectAddress(exactMatches[0]);
+          return;
+        }
         showSuggestions(data.suggestions);
         showStatus(data.suggestions.length ? "Выберите дом из списка." : "Дом не найден. Проверьте город, улицу и номер дома.");
       } catch (error) {
@@ -73,6 +92,7 @@
 
     address.addEventListener("input", () => {
       if (demo) { updatePreviewAddress(); return; }
+      outsideArea = false;
       selected = undefined;
       pending?.abort();
       clearTimeout(timer);
@@ -82,7 +102,6 @@
       const query = address.value.trim();
       if (options?.enabled && query.length >= 3) timer = setTimeout(() => lookup(query), 350);
     });
-    if (demo) area.addEventListener("change", updatePreviewAddress);
     address.addEventListener("keydown", event => {
       if (event.key === "Enter" && !selected) event.preventDefault();
       if (event.key === "ArrowDown" && !list.hidden) {
@@ -113,7 +132,7 @@
 
     function total(subtotal) {
       byId("delivery-summary").hidden = !options?.enabled;
-      if (!selected) { byId("delivery-fee").textContent = "Укажите адрес"; return subtotal; }
+      if (!selected) { byId("delivery-fee").textContent = outsideArea ? "Недоступна" : "Укажите адрес"; return subtotal; }
       const fee = subtotal >= options.rates.freeFrom ? 0 : options.rates[selected.zone];
       byId("delivery-fee").textContent = fee ? formatPrice(fee) : "Бесплатно";
       return subtotal + fee;
@@ -122,11 +141,8 @@
     function order(subtotal) {
       if (!options?.enabled) return undefined;
       if (!selected) {
-        if (demo && address.value.trim().length >= 5 && /\d/.test(address.value) && !previewArea.hidden && !area.value) {
-          area.focus();
-          throw new Error("Укажите зону доставки.");
-        }
         address.focus();
+        if (outsideArea) throw new Error(outsideAreaMessage);
         throw new Error(demo ? "Введите город, улицу и номер дома." : "Выберите адрес доставки из списка.");
       }
       if (demo) return { address: selected.address, details: details.value.trim(), fee: total(subtotal) - subtotal };
@@ -134,13 +150,12 @@
     }
 
     function reset() {
+      outsideArea = false;
       selected = undefined;
       pending?.abort();
       clearTimeout(timer);
       address.value = "";
       details.value = "";
-      area.value = "";
-      previewArea.hidden = true;
       showSuggestions([]);
       showStatus();
     }
