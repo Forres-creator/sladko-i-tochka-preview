@@ -14,7 +14,7 @@
     return navigator.locks.request(prefix, work);
   }
 
-  function create(items, { lastName, firstName, middleName, phone }, rawProducts) {
+  function create(items, { lastName, firstName, middleName, phone }, rawProducts, delivery) {
     return withOrderLock(() => {
       const reserved = quantities();
       const lines = items.map(({ id, name, quantity, unitPriceKopecks }) => {
@@ -26,17 +26,18 @@
         }
         return { id, name, quantity, unitPriceKopecks, reserved: tracked };
       });
-      return save(lines, { lastName, firstName, middleName, phone });
+      return save(lines, { lastName, firstName, middleName, phone }, delivery);
     });
   }
 
-  function save(lines, { lastName, firstName, middleName, phone }) {
+  function save(lines, { lastName, firstName, middleName, phone }, delivery) {
     const id = crypto.randomUUID();
     const order = {
       id, number: id.slice(0, 8).toUpperCase(), status: "new", created_at: new Date().toISOString(), items: lines,
-      total_kopecks: lines.reduce((total, item) => total + item.quantity * item.unitPriceKopecks, 0),
+      total_kopecks: lines.reduce((total, item) => total + item.quantity * item.unitPriceKopecks, delivery?.fee ?? 0),
       last_name: lastName.trim(), first_name: firstName.trim(), middle_name: middleName.trim(), phone: phone.trim(),
     };
+    if (delivery) Object.assign(order, { delivery_address: delivery.address, delivery_details: delivery.details, delivery_fee_kopecks: delivery.fee });
     localStorage.setItem(prefix + id, JSON.stringify(order));
     return order;
   }

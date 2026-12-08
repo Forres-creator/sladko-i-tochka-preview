@@ -7,12 +7,13 @@
   <meta name="theme-color" content="#fff6e8">
   <title>Сладко и точка — новогодняя витрина сладостей</title>
   <link rel="icon" href="assets/brand.jpg" type="image/jpeg">
-  <link rel="stylesheet" href="style.css?v=20261206-mobile">
+  <link rel="stylesheet" href="style.css?v=20261208-delivery">
   <script src="categories.js" defer></script>
   <script src="catalog.js" defer></script>
-  <script src="catalog-sync.js?v=20261206-mobile" defer></script>
-  <script src="demo-orders.js?v=20261206-mobile" defer></script>
-  <script src="app.js?v=20261206-mobile" defer></script>
+  <script src="delivery-checkout.js?v=20261208-delivery" defer></script>
+  <script src="catalog-sync.js?v=20261208-delivery" defer></script>
+  <script src="demo-orders.js?v=20261208-delivery" defer></script>
+  <script src="app.js?v=20261208-delivery" defer></script>
 </head>
 <body data-checkout-mode="preview">
   <a class="skip" href="#catalog">К каталогу</a>
@@ -143,9 +144,20 @@
         <input id="order-middle-name" name="middleName" type="text" autocomplete="additional-name" maxlength="80">
         <label for="order-phone">Номер телефона</label>
         <input id="order-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+7 (___) ___-__-__" maxlength="35" required>
+        <fieldset id="delivery-fields" class="delivery-fields" hidden>
+          <legend>Доставка</legend>
+          <p id="delivery-tariffs" class="delivery-hint"></p>
+          <label for="delivery-address">Адрес с номером дома</label>
+          <input id="delivery-address" type="search" autocomplete="off" maxlength="180" aria-controls="delivery-suggestions" aria-describedby="delivery-status" placeholder="Город, улица, дом">
+          <ul id="delivery-suggestions" class="delivery-suggestions" aria-label="Варианты адреса" hidden></ul>
+          <p id="delivery-status" class="delivery-hint" role="status" hidden></p>
+          <label for="delivery-details">Квартира, подъезд, этаж <span>(при необходимости)</span></label>
+          <input id="delivery-details" type="text" autocomplete="address-line2" maxlength="120">
+        </fieldset>
+        <div class="bag-summary delivery-summary" id="delivery-summary" hidden><span>Доставка</span><strong id="delivery-fee"></strong></div>
         <div class="checkout-total bag-summary"><span>Итого</span><strong id="checkout-total"></strong></div>
         <div class="checkout-consent">
-          <input id="order-consent" name="consentVersion" type="checkbox" value="2026-12-06-draft" required aria-describedby="order-privacy-links">
+          <input id="order-consent" name="consentVersion" type="checkbox" value="2026-12-08-draft" required aria-describedby="order-privacy-links">
           <label for="order-consent">Даю согласие на обработку персональных данных для оформления заказа.</label>
           <p id="order-privacy-links"><a href="consent.html" target="_blank" rel="noopener">Текст согласия</a><a href="privacy.html" target="_blank" rel="noopener">Политика конфиденциальности</a></p>
         </div>

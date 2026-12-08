@@ -203,6 +203,14 @@ dialog::backdrop{background:#19251978}
 .checkout-consent input{inline-size:20px;block-size:20px;margin:2px 0 0;accent-color:var(--rose)}
 .checkout-consent p{grid-column:2;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.81rem;color:var(--muted)}
 .checkout-total{margin:5px 0 12px;padding-top:12px;border-top:1px solid var(--line)}
+.delivery-fields{min-width:0;margin:6px 0 12px;padding:12px;border:1px solid var(--line);border-radius:14px}
+.delivery-fields legend{padding-inline:6px;font-weight:650}
+.delivery-hint{margin-bottom:8px;color:var(--muted);font-size:.875rem}
+.delivery-suggestions{margin:0 0 9px;padding:0;list-style:none;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.delivery-suggestions li+li{border-top:1px solid var(--line)}
+.delivery-suggestions button{width:100%;min-height:44px;padding:8px 10px;text-align:left;background:var(--white);color:var(--ink);border:0}
+.delivery-suggestions button:hover,.delivery-suggestions button:focus-visible{background:var(--paper)}
+.delivery-summary{color:var(--muted);margin-bottom:6px}
 .checkout-error{margin:0 0 12px;color:#a21c51}
 #checkout-submit,.checkout-success .button{width:100%}
 .checkout :disabled,.bag-top :disabled{cursor:default;opacity:.65}

@@ -420,6 +420,10 @@
       if (!demo) phone.href = `tel:${order.phone}`;
       address.append(phone);
     }
+    if (order.delivery_address) {
+      address.append(node("p", "", [order.delivery_address, order.delivery_details].filter(Boolean).join(", ")));
+      address.append(node("p", "muted", order.delivery_fee_kopecks ? `Доставка ${displayedAmount(order.delivery_fee_kopecks)}` : "Доставка бесплатная"));
+    }
     const items = node("ul");
     for (const item of order.items) items.append(node("li", "", `${item.name} × ${item.quantity} · ${displayedAmount(item.unitPriceKopecks * item.quantity)}`));
     const status = node("fieldset");

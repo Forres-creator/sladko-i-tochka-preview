@@ -33,6 +33,8 @@
   const money = new Intl.NumberFormat("ru-RU", {
     style: "currency", currency: "RUB", maximumFractionDigits: 2, minimumFractionDigits: 0,
   });
+  const delivery = window.createDeliveryCheckout?.({ demo: demoCheckout, backend: checkoutServer,
+    formatPrice: kopecks => money.format(kopecks / 100), onChange: updateCheckoutTotal });
   const plural = new Intl.PluralRules("ru");
   const collator = new Intl.Collator("ru-RU", { numeric: true });
   const forms = { one: "товар", few: "товара", many: "товаров", other: "товара" };
@@ -303,6 +305,15 @@
     }, 0) / 100;
   }
 
+  function checkoutTotalKopecks() {
+    const subtotal = Math.round(cartTotal() * 100);
+    return delivery?.total(subtotal) ?? subtotal;
+  }
+
+  function updateCheckoutTotal() {
+    byId("checkout-total").textContent = money.format(checkoutTotalKopecks() / 100);
+  }
+
   function cartHasUnavailableItems() {
     return [...cart].some(([id, quantity]) => quantity > quantityLimit(productById.get(id)));
   }
@@ -330,7 +341,7 @@
     if (bag.open && !byId("bag-items").hidden) renderBag();
     if (bag.open && !byId("checkout").hidden) {
       if (!cart.size || cartHasUnavailableItems()) showBagStep("basket");
-      else byId("checkout-total").textContent = money.format(cartTotal());
+      else updateCheckoutTotal();
     }
   }
 
@@ -411,7 +422,7 @@
     byId("checkout").hidden = step !== "checkout";
     byId("checkout-success").hidden = step !== "success";
     if (step === "basket") renderBag();
-    if (step === "checkout") byId("checkout-total").textContent = money.format(cartTotal());
+    if (step === "checkout") updateCheckoutTotal();
   }
 
   function showCheckoutError(message = "") {
@@ -433,6 +444,7 @@
     saveCart();
     for (const add of document.querySelectorAll("[data-add]")) showQuantity(add, productById.get(add.dataset.add));
     checkoutForm.reset();
+    delivery?.reset();
     orderAttempt = undefined;
     byId("checkout-confirmation").textContent = message;
     showBagStep("success");
@@ -479,10 +491,18 @@
 
   byId("bag-open").addEventListener("click", openBag);
   floatingBag.addEventListener("click", openBag);
-  byId("checkout-start").addEventListener("click", () => {
+  byId("checkout-start").addEventListener("click", async () => {
     if (!cart.size || cartHasUnavailableItems()) return;
     showCheckoutError();
     showBagStep("checkout");
+    const submit = byId("checkout-submit");
+    if (delivery) {
+      submit.disabled = true;
+      try { await delivery.open(); }
+      catch { showCheckoutError("Условия доставки пока недоступны. Вернитесь в корзину и попробуйте ещё раз."); return; }
+      updateCheckoutTotal();
+      submit.disabled = false;
+    }
     byId(window.matchMedia("(pointer: coarse)").matches ? "checkout-back" : "order-last-name").focus({ preventScroll: true });
   });
   byId("checkout-back").addEventListener("click", () => {
@@ -504,6 +524,9 @@
     event.preventDefault();
     if (sendingOrder || !cart.size || cartHasUnavailableItems() || !checkoutForm.reportValidity()) return;
     const { consentVersion, ...customer } = Object.fromEntries(new FormData(checkoutForm));
+    let deliveryInfo;
+    try { deliveryInfo = delivery?.order(Math.round(cartTotal() * 100)); }
+    catch (error) { showCheckoutError(error.message); return; }
     if (demoCheckout) {
       if (!demoOrders) {
         showOrderConfirmation("Тестовый заказ оформлен. Данные не отправлялись.");
@@ -519,7 +542,7 @@
           const product = productById.get(id);
           return { id, name: product.name, quantity, unitPriceKopecks: Math.round(product.price * 100) };
         });
-        const order = await demoOrders.create(items, customer, catalogBeforeDemoReservations);
+        const order = await demoOrders.create(items, customer, catalogBeforeDemoReservations, deliveryInfo);
         byId("checkout-admin").hidden = false;
         const hold = order.items.some(item => item.reserved) ? " Товары в резерве на 30 минут." : "";
         showOrderConfirmation(`Тестовый заказ № ${order.number} появился в демо-админке.${hold}`);
@@ -536,8 +559,8 @@
       return;
     }
     const items = [...cart].map(([id, quantity]) => ({ id, quantity }));
-    const quotedTotalKopecks = Math.round(cartTotal() * 100);
-    const payload = JSON.stringify({ customer, items, quotedTotalKopecks, consentVersion });
+    const quotedTotalKopecks = checkoutTotalKopecks();
+    const payload = JSON.stringify({ customer, items, quotedTotalKopecks, consentVersion, delivery: deliveryInfo });
     if (orderAttempt?.payload !== payload) orderAttempt = { payload, id: crypto.randomUUID() };
     showCheckoutError();
     setOrderPending(true);
@@ -546,7 +569,7 @@
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requestId: orderAttempt.id, customer, items, quotedTotalKopecks, consentVersion }),
+        body: JSON.stringify({ requestId: orderAttempt.id, customer, items, quotedTotalKopecks, consentVersion, delivery: deliveryInfo }),
         signal: AbortSignal.timeout(15000),
       });
       const result = await response.json();
