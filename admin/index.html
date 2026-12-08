@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Демо админки — Сладко и точка</title>
   <link rel="icon" href="../assets/brand.jpg">
-  <link rel="stylesheet" href="style.css?v=20261208-delivery">
+  <link rel="stylesheet" href="style.css?v=20261208-order-notice">
   <meta name="robots" content="noindex, nofollow">
   <script src="../categories.js" defer></script>
   <script src="../catalog.js" defer></script>
-  <script src="../catalog-sync.js?v=20261208-delivery" defer></script>
-  <script src="../demo-orders.js?v=20261208-delivery" defer></script>
-  <script src="demo.js?v=20261208-delivery" defer></script>
-  <script src="app.js?v=20261208-delivery" defer></script>
+  <script src="../catalog-sync.js?v=20261208-order-notice" defer></script>
+  <script src="../demo-orders.js?v=20261208-order-notice" defer></script>
+  <script src="demo.js?v=20261208-order-notice" defer></script>
+  <script src="app.js?v=20261208-order-notice" defer></script>
 </head>
 <body data-admin-demo="true">
   <p id="demo-error" class="error" role="alert" hidden></p>
@@ -23,7 +23,11 @@
         <button id="products-tab" type="button" aria-controls="products-panel" aria-current="page">Товары</button>
         <button id="orders-tab" type="button" aria-controls="orders-panel">Заказы <span id="new-order-count" class="nav-count" hidden></span></button>
       </nav>
-      <div class="sidebar-footer"><a href="../" target="_blank" rel="noopener">Открыть витрину</a><button type="button" id="logout">Сбросить демо</button></div>
+      <div class="sidebar-footer">
+        <button id="order-sound" type="button" hidden>Включить звук заказов</button>
+        <a href="../" target="_blank" rel="noopener">Открыть витрину</a>
+        <button type="button" id="logout">Сбросить демо</button>
+      </div>
     </aside>
 
     <main class="content">
@@ -65,13 +69,19 @@
       </section>
 
       <section id="orders-panel" aria-labelledby="orders-heading" hidden>
-        <header class="panel-header"><div><h1 id="orders-heading">Заказы</h1><p class="muted">Контакты покупателей и состав заказов</p></div><button id="refresh-orders" type="button" class="subtle">Обновить</button></header>
+        <header class="panel-header"><div><h1 id="orders-heading" tabindex="-1">Заказы</h1><p class="muted">Контакты покупателей и состав заказов</p></div><button id="refresh-orders" type="button" class="subtle">Обновить</button></header>
         <div class="order-filters"><label for="order-status-filter">Статус</label><select id="order-status-filter"><option value="all">Все</option></select></div>
         <div id="order-list" class="order-list"></div>
         <p id="no-orders" class="empty" hidden>Заказов в этом разделе пока нет.</p>
         <button type="button" id="more-orders" class="subtle" hidden>Показать ещё</button>
       </section>
       <p id="notice" class="notice" role="status" hidden></p>
+      <p id="order-announcement" class="visually-hidden" role="status" aria-atomic="true"></p>
+      <aside class="order-alert" id="order-alert" aria-labelledby="order-alert-title" hidden>
+        <div><h2 id="order-alert-title">Новый заказ</h2><p id="order-alert-number"></p></div>
+        <button type="button" class="order-alert-close" id="dismiss-order-alert" aria-label="Закрыть уведомление">×</button>
+        <button type="button" class="order-alert-open" id="open-order-alert">Открыть заказы</button>
+      </aside>
     </main>
   </div>
 

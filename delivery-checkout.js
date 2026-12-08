@@ -15,7 +15,6 @@
     const status = byId("delivery-status");
     const url = path => backend ? new URL(path, backend) : path;
     const outsideAreaMessage = "По этому адресу доставка недоступна.";
-    const deliveryMessages = { city: "Доставка по Казани", suburb: "Доставка в ближайший пригород" };
     let options;
     let selected;
     let outsideArea = false;
@@ -32,10 +31,9 @@
       // GitHub Pages checks locality names without sending the address to another service.
       const locality = previewLocality.exec(value.replace(regionPrefix, ""))?.[1];
       const hasHouseNumber = houseNumber.test(value);
-      const zone = locality?.toLowerCase() === "казань" ? "city" : "suburb";
       outsideArea = hasHouseNumber && !locality;
-      selected = hasHouseNumber && locality ? { address: value, zone } : undefined;
-      showStatus(outsideArea ? "Не удалось определить зону доставки. Проверьте название города или посёлка." : selected ? deliveryMessages[zone] : "");
+      selected = hasHouseNumber && locality ? { address: value } : undefined;
+      showStatus(outsideArea ? "Проверьте название города или посёлка." : "");
       onChange();
     }
 
@@ -43,7 +41,7 @@
       outsideArea = !item.zone;
       selected = item.zone ? item : undefined;
       showSuggestions([]);
-      showStatus(deliveryMessages[item.zone] || outsideAreaMessage);
+      showStatus(outsideArea ? outsideAreaMessage : "");
       onChange();
     }
 
@@ -112,7 +110,7 @@
 
     async function open() {
       if (!options) {
-        const response = await fetch(demo ? "delivery-rates.json" : url("/api/delivery/options"), { signal: AbortSignal.timeout(7000) });
+        const response = await fetch(demo ? "delivery-rates.json?v=flat" : url("/api/delivery/options"), { signal: AbortSignal.timeout(7000) });
         if (!response.ok) throw new Error("Условия доставки пока недоступны.");
         const data = await response.json();
         options = demo ? { enabled: true, rates: data } : data;
@@ -120,7 +118,7 @@
         address.required = options.enabled;
         if (options.enabled) {
           const { rates } = options;
-          byId("delivery-tariffs").textContent = `По Казани ${formatPrice(rates.city)}. Пригород ${formatPrice(rates.suburb)}. Бесплатно от ${formatPrice(rates.freeFrom)}.`;
+          byId("delivery-tariffs").textContent = `Доставка ${formatPrice(rates.flat)}. Бесплатно при заказе от ${formatPrice(rates.freeFrom)}.`;
         }
         if (demo) {
           address.type = "text";
@@ -133,7 +131,8 @@
     function total(subtotal) {
       byId("delivery-summary").hidden = !options?.enabled;
       if (!selected) { byId("delivery-fee").textContent = outsideArea ? "Недоступна" : "Укажите адрес"; return subtotal; }
-      const fee = subtotal >= options.rates.freeFrom ? 0 : options.rates[selected.zone];
+      const { flat, freeFrom } = options.rates;
+      const fee = subtotal >= freeFrom ? 0 : flat;
       byId("delivery-fee").textContent = fee ? formatPrice(fee) : "Бесплатно";
       return subtotal + fee;
     }

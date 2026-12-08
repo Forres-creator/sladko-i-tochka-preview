@@ -20,6 +20,12 @@
   let currentView = "products";
   let nextOrders;
   let orderLoad = 0;
+  let latestOrderId = null;
+  let orderWatchSession = 0;
+  let checkingOrders = false;
+  let lastOrderListRefresh = 0;
+  let orderAudio;
+  let orderSoundEnabled = false;
   let noticeTimer;
   let publicationTimer;
   let catalogRevision = 0;
@@ -52,6 +58,10 @@
 
   function revealLogin() {
     clearTimeout(publicationTimer);
+    orderWatchSession++;
+    latestOrderId = null;
+    byId("order-alert").hidden = true;
+    byId("order-announcement").textContent = "";
     catalogRevision++;
     for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
     products = [];
@@ -102,6 +112,50 @@
 
   function updateNewCount(count) {
     message("new-order-count", count ? String(count) : "");
+  }
+
+  function playOrderSound() {
+    if (!orderSoundEnabled || orderAudio?.state !== "running") return;
+    const start = orderAudio.currentTime + 0.02;
+    for (const [index, frequency] of [660, 880].entries()) {
+      const time = start + index * 0.18;
+      const tone = orderAudio.createOscillator();
+      const volume = orderAudio.createGain();
+      tone.frequency.value = frequency;
+      tone.connect(volume).connect(orderAudio.destination);
+      volume.gain.setValueAtTime(0.001, time);
+      volume.gain.exponentialRampToValueAtTime(0.23, time + 0.018);
+      volume.gain.exponentialRampToValueAtTime(0.001, time + 0.16);
+      tone.start(time);
+      tone.stop(time + 0.17);
+      tone.onended = () => { tone.disconnect(); volume.disconnect(); };
+    }
+  }
+
+  async function checkOrders(refreshList = false) {
+    if (checkingOrders || byId("dashboard").hidden) return;
+    const session = orderWatchSession;
+    checkingOrders = true;
+    try {
+      const { newOrders, latestOrder } = await api("orders/count");
+      if (session !== orderWatchSession) return;
+      updateNewCount(newOrders);
+      const arrived = latestOrder && latestOrder.id !== latestOrderId;
+      latestOrderId = latestOrder?.id ?? null;
+      if (arrived) {
+        const label = `Заказ № ${latestOrder.number ?? latestOrder.id}`;
+        byId("order-alert-number").textContent = label;
+        byId("order-alert").hidden = false;
+        byId("order-announcement").textContent = `Поступил новый заказ. ${label}`;
+        playOrderSound();
+      }
+      const list = byId("order-list");
+      if (currentView === "orders" && !document.hidden && !list.querySelector("details[open]") && list.children.length <= 50 &&
+          (arrived || refreshList || Date.now() - lastOrderListRefresh >= 15000)) {
+        await loadOrders({ quiet: true });
+      }
+    } catch { /* Retry on the next poll. */ }
+    finally { checkingOrders = false; }
   }
 
   function filteredProducts() {
@@ -322,6 +376,7 @@
     fillOptions(byId("category-filter"), categories, ["", "Все разделы"]);
     fillOptions(byId("product-category"), categories, ["", "Выберите раздел"]);
     updateNewCount(data.newOrders);
+    latestOrderId = data.latestOrder?.id ?? null;
     showPublication(data.publication);
     showKontur(data.kontur);
     if (!demo) byId("login").hidden = true;
@@ -464,6 +519,7 @@
   }
 
   async function loadOrders({ append = false, quiet = false } = {}) {
+    if (!append) lastOrderListRefresh = Date.now();
     const generation = ++orderLoad;
     const list = byId("order-list");
     const params = new URLSearchParams({ status: byId("order-status-filter").value });
@@ -524,23 +580,42 @@
   byId("order-status-filter").addEventListener("change", () => loadOrders());
   byId("refresh-orders").addEventListener("click", () => loadOrders());
   byId("more-orders").addEventListener("click", () => loadOrders({ append: true }));
-  setInterval(() => {
-    if (catalogPreview || byId("dashboard").hidden || document.hidden) return;
-    if (currentView === "orders" && !byId("order-list").querySelector("details[open]") && byId("order-list").children.length <= 50) {
-      loadOrders({ quiet: true });
-    } else {
-      api("orders/count").then(data => updateNewCount(data.newOrders)).catch(() => {});
-    }
-  }, 15000);
   if (!catalogPreview) {
+    const soundButton = byId("order-sound");
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    soundButton.hidden = !Audio;
+    soundButton.addEventListener("click", async () => {
+      soundButton.disabled = true;
+      try {
+        if (!orderSoundEnabled) {
+          orderAudio ??= new Audio();
+          await orderAudio.resume();
+        }
+        orderSoundEnabled = !orderSoundEnabled;
+        soundButton.textContent = orderSoundEnabled ? "Выключить звук заказов" : "Включить звук заказов";
+        playOrderSound();
+      } catch { notify("Не удалось включить звук. Попробуйте ещё раз.", true); }
+      finally { soundButton.disabled = false; }
+    });
+    byId("dismiss-order-alert").addEventListener("click", () => {
+      byId("order-alert").hidden = true;
+      byId("orders-tab").focus();
+    });
+    byId("open-order-alert").addEventListener("click", () => {
+      byId("order-alert").hidden = true;
+      byId("order-status-filter").value = "all";
+      openView("orders");
+      byId("orders-heading").focus();
+    });
+    setInterval(checkOrders, 5000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) checkOrders(); });
     setInterval(refreshStock, 5000);
     document.addEventListener("visibilitychange", refreshStock);
   }
   if (demo) {
     window.addEventListener("storage", event => {
       if (event.key !== null && !window.sladkoDemoOrders.isOrderKey(event.key)) return;
-      if (currentView === "orders") loadOrders();
-      else api("orders/count").then(data => updateNewCount(data.newOrders));
+      checkOrders(true);
     });
   }
   for (const id of ["product-search", "category-filter", "visibility-filter"]) {

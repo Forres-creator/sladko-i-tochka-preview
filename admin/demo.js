@@ -51,7 +51,13 @@
     });
   }
   const catalogOrder = new Intl.Collator("ru", { numeric: true });
-  const newCount = () => ({ newOrders: demoOrders.list().filter(order => order.status === "new").length });
+  function orderSummary(orders = demoOrders.list()) {
+    const latest = orders[0];
+    return {
+      newOrders: orders.filter(order => order.status === "new").length,
+      latestOrder: latest ? { id: latest.id, number: latest.number } : null,
+    };
+  }
 
   function verifyPrice(kopecks) {
     if (kopecks !== null && (!Number.isInteger(kopecks) || kopecks < 0 || kopecks > 100000000)) {
@@ -66,13 +72,14 @@
       if (pathname === "/catalog") {
         const kontur = stockStatus();
         const catalog = [...products.values()].sort((a, b) => catalogOrder.compare(a.name, b.name));
-        return { categories, products: inventoryDetails(catalog), kontur, ...newCount() };
+        return { categories, products: inventoryDetails(catalog), kontur, ...orderSummary() };
       }
       if (pathname === "/kontur") return stockStatus();
-      if (pathname === "/orders/count") return newCount();
+      if (pathname === "/orders/count") return orderSummary();
       if (pathname === "/orders") {
         const status = searchParams.get("status");
-        return { orders: demoOrders.list().filter(order => status === "all" || order.status === status), next: null, ...newCount() };
+        const orders = demoOrders.list();
+        return { orders: orders.filter(order => status === "all" || order.status === status), next: null, ...orderSummary(orders) };
       }
     }
     if (method === "PATCH" && pathname === "/prices") {
@@ -111,7 +118,7 @@
     }
     if (method === "PATCH" && pathname.startsWith("/orders/")) {
       const id = pathname.slice("/orders/".length);
-      if (await demoOrders.updateStatus(id, body.status, body.previousStatus)) return newCount();
+      if (await demoOrders.updateStatus(id, body.status, body.previousStatus)) return orderSummary();
     }
     throw new Error("Это действие недоступно в демоверсии.");
   };
