@@ -7,13 +7,13 @@
   <meta name="theme-color" content="#fff6e8">
   <title>Сладко и точка — новогодняя витрина сладостей</title>
   <link rel="icon" href="assets/brand.jpg" type="image/jpeg">
-  <link rel="stylesheet" href="style.css?v=20261208-flat-delivery">
+  <link rel="stylesheet" href="style.css?v=20261208-order-total">
   <script src="categories.js" defer></script>
   <script src="catalog.js" defer></script>
-  <script src="delivery-checkout.js?v=20261208-flat-delivery" defer></script>
-  <script src="catalog-sync.js?v=20261208-flat-delivery" defer></script>
-  <script src="demo-orders.js?v=20261208-flat-delivery" defer></script>
-  <script src="app.js?v=20261208-flat-delivery" defer></script>
+  <script src="delivery-checkout.js?v=20261208-order-total" defer></script>
+  <script src="catalog-sync.js?v=20261208-order-total" defer></script>
+  <script src="demo-orders.js?v=20261208-order-total" defer></script>
+  <script src="app.js?v=20261208-order-total" defer></script>
 </head>
 <body data-checkout-mode="preview">
   <a class="skip" href="#catalog">К каталогу</a>
@@ -127,6 +127,8 @@
     <div class="bag-top"><h2 id="bag-title">Корзина</h2><form method="dialog"><button id="bag-close" type="submit" class="round" aria-label="Закрыть корзину">×</button></form></div>
     <div id="bag-items" class="bag-items"></div>
     <div id="bag-footer" class="bag-footer" hidden>
+      <div class="bag-summary delivery-summary" id="bag-subtotal-row" hidden><span>Товары</span><strong id="bag-subtotal"></strong></div>
+      <div class="bag-summary delivery-summary" id="bag-delivery-summary" hidden><span>Доставка</span><strong id="bag-delivery-fee"></strong></div>
       <div class="bag-summary"><span>Итого</span><strong id="bag-total"></strong></div>
       <p id="bag-stock-message" class="stock-message" role="status" hidden>Проверьте остатки и поправьте количество товаров, чтобы оформить заказ.</p>
       <button type="button" id="checkout-start" class="button button-berry">Сформировать заказ</button>
@@ -154,6 +156,7 @@
           <label for="delivery-details">Квартира, подъезд, этаж <span>(при необходимости)</span></label>
           <input id="delivery-details" type="text" autocomplete="address-line2" maxlength="120">
         </fieldset>
+        <div class="bag-summary delivery-summary" id="checkout-subtotal-row" hidden><span>Товары</span><strong id="checkout-subtotal"></strong></div>
         <div class="bag-summary delivery-summary" id="delivery-summary" hidden><span>Доставка</span><strong id="delivery-fee"></strong></div>
         <div class="checkout-total bag-summary"><span>Итого</span><strong id="checkout-total"></strong></div>
         <div class="checkout-consent">

@@ -2,7 +2,6 @@
   "use strict";
 
   const regionPrefix = /^(?:\d{6}[\s,]+)?(?:(?:респ(?:ублика)?\.?\s*)?татарстан|рт)(?=$|[\s,])[\s,]*/iu;
-  const previewLocality = /(?:^|,)\s*(?:\d{6}\s+)?(?:(?:г(?:ород)?|с(?:ело)?|д(?:еревня)?|п(?:ос(?:[её]лок)?|гт)?)\.?\s*)?(казань|осиново|высокая\s+гора|столбище|усады|куюки)(?=$|[\s,])/iu;
   const houseNumber = /(?:^|[\s,])(?:д(?:ом)?\.?\s*)?\d{1,5}[а-яa-z]?(?:[/-]\d{1,5}[а-яa-z]?)?(?=$|\s*,|\s+(?:к(?:орпус)?|стр(?:оение)?)\.?\s*\d)/iu;
   const addressKey = value => value.replace(regionPrefix, "").toLowerCase().replace(/ё/g, "е").replace(/[\s,.]+/g, "");
 
@@ -16,6 +15,7 @@
     const url = path => backend ? new URL(path, backend) : path;
     const outsideAreaMessage = "По этому адресу доставка недоступна.";
     let options;
+    let loadingOptions;
     let selected;
     let outsideArea = false;
     let timer;
@@ -28,13 +28,8 @@
 
     function updatePreviewAddress() {
       const value = address.value.trim();
-      // GitHub Pages checks locality names without sending the address to another service.
-      const locality = previewLocality.exec(value.replace(regionPrefix, ""))?.[1];
-      const hasHouseNumber = houseNumber.test(value);
-      outsideArea = hasHouseNumber && !locality;
-      selected = hasHouseNumber && locality ? { address: value } : undefined;
-      showStatus(outsideArea ? "Проверьте название города или посёлка." : "");
-      onChange();
+      const street = value.replace(houseNumber, "");
+      selected = houseNumber.test(value) && /\p{L}{2}/u.test(street) ? { address: value } : undefined;
     }
 
     function selectAddress(item) {
@@ -108,43 +103,46 @@
       }
     });
 
-    async function open() {
-      if (!options) {
-        const response = await fetch(demo ? "delivery-rates.json?v=flat" : url("/api/delivery/options"), { signal: AbortSignal.timeout(7000) });
-        if (!response.ok) throw new Error("Условия доставки пока недоступны.");
-        const data = await response.json();
-        options = demo ? { enabled: true, rates: data } : data;
-        fields.hidden = !options.enabled;
-        address.required = options.enabled;
-        if (options.enabled) {
-          const { rates } = options;
-          byId("delivery-tariffs").textContent = `Доставка ${formatPrice(rates.flat)}. Бесплатно при заказе от ${formatPrice(rates.freeFrom)}.`;
-        }
-        if (demo) {
-          address.type = "text";
-          address.autocomplete = "street-address";
-        }
+    async function loadOptions() {
+      const response = await fetch(demo ? "delivery-rates.json?v=flat" : url("/api/delivery/options"), { signal: AbortSignal.timeout(7000) });
+      if (!response.ok) throw new Error("Условия доставки пока недоступны.");
+      const data = await response.json();
+      options = demo ? { enabled: true, rates: data } : data;
+      fields.hidden = !options.enabled;
+      address.required = options.enabled;
+      if (options.enabled) {
+        const { rates } = options;
+        byId("delivery-tariffs").textContent = `Доставка ${formatPrice(rates.flat)}. Бесплатно при заказе от ${formatPrice(rates.freeFrom)}.`;
       }
-      if (demo) updatePreviewAddress();
+      if (demo) {
+        address.type = "text";
+        address.autocomplete = "street-address";
+        updatePreviewAddress();
+      }
     }
 
-    function total(subtotal) {
-      byId("delivery-summary").hidden = !options?.enabled;
-      if (!selected) { byId("delivery-fee").textContent = outsideArea ? "Недоступна" : "Укажите адрес"; return subtotal; }
+    async function open() {
+      if (options) return;
+      loadingOptions ??= loadOptions().finally(() => { loadingOptions = undefined; });
+      return loadingOptions;
+    }
+
+    function fee(subtotal) {
+      if (!options) return undefined;
+      if (!options.enabled) return null;
       const { flat, freeFrom } = options.rates;
-      const fee = subtotal >= freeFrom ? 0 : flat;
-      byId("delivery-fee").textContent = fee ? formatPrice(fee) : "Бесплатно";
-      return subtotal + fee;
+      return subtotal >= freeFrom ? 0 : flat;
     }
 
     function order(subtotal) {
-      if (!options?.enabled) return undefined;
+      if (!options) throw new Error("Условия доставки пока недоступны.");
+      if (!options.enabled) return undefined;
       if (!selected) {
         address.focus();
         if (outsideArea) throw new Error(outsideAreaMessage);
-        throw new Error(demo ? "Введите город, улицу и номер дома." : "Выберите адрес доставки из списка.");
+        throw new Error(demo ? "Введите улицу и номер дома." : "Выберите адрес доставки из списка.");
       }
-      if (demo) return { address: selected.address, details: details.value.trim(), fee: total(subtotal) - subtotal };
+      if (demo) return { address: selected.address, details: details.value.trim(), fee: fee(subtotal) };
       return { houseId: selected.id, details: details.value.trim() };
     }
 
@@ -159,6 +157,6 @@
       showStatus();
     }
 
-    return { open, total, order, reset };
+    return { open, fee, isOutsideArea: () => outsideArea, order, reset };
   };
 })();

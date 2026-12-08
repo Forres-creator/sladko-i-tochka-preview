@@ -305,13 +305,22 @@
     }, 0) / 100;
   }
 
-  function checkoutTotalKopecks() {
+  function formatDeliveryFee(fee) {
+    return fee === 0 ? "Бесплатно" : money.format(fee / 100);
+  }
+
+  function renderOrderTotals(prefix, deliveryPrefix, outsideArea = false) {
     const subtotal = Math.round(cartTotal() * 100);
-    return delivery?.total(subtotal) ?? subtotal;
+    const fee = delivery ? delivery.fee(subtotal) : null;
+    byId(`${prefix}-subtotal-row`).hidden = fee === null;
+    byId(`${prefix}-subtotal`).textContent = money.format(subtotal / 100);
+    byId(`${deliveryPrefix}-summary`).hidden = fee === null;
+    byId(`${deliveryPrefix}-fee`).textContent = outsideArea ? "Недоступна" : fee == null ? "Уточняется" : formatDeliveryFee(fee);
+    byId(`${prefix}-total`).textContent = fee === undefined || outsideArea ? "—" : money.format((subtotal + (fee ?? 0)) / 100);
   }
 
   function updateCheckoutTotal() {
-    byId("checkout-total").textContent = money.format(checkoutTotalKopecks() / 100);
+    renderOrderTotals("checkout", "delivery", delivery?.isOutsideArea());
   }
 
   function cartHasUnavailableItems() {
@@ -407,7 +416,7 @@
     if (!cart.size) next.append(node("p", "bag-empty", "Корзина пока пуста."));
     items.replaceChildren(next);
     byId("bag-footer").hidden = cart.size === 0;
-    byId("bag-total").textContent = money.format(cartTotal());
+    renderOrderTotals("bag", "bag-delivery");
     const unavailable = cartHasUnavailableItems();
     byId("bag-stock-message").hidden = !unavailable;
     byId("checkout-start").disabled = unavailable;
@@ -468,7 +477,10 @@
       const product = productById.get(id);
       return `${product.name} × ${quantity} — ${product.outOfStock ? outOfStockLabel : money.format(product.price * quantity)}`;
     });
-    lines.push(`Итого: ${byId("bag-total").textContent}`);
+    const subtotal = Math.round(cartTotal() * 100);
+    const fee = delivery?.fee(subtotal);
+    if (fee != null) lines.push(`Доставка — ${formatDeliveryFee(fee)}`);
+    lines.push(`Итого: ${money.format((subtotal + (fee ?? 0)) / 100)}`);
     try {
       await navigator.clipboard.writeText(lines.join("\n"));
       copyButton.textContent = "Список скопирован";
@@ -487,6 +499,11 @@
     copyButton.textContent = "Скопировать список";
     showBagStep("basket");
     bag.showModal();
+    if (cart.size && delivery) {
+      delivery.open().then(() => renderOrderTotals("bag", "bag-delivery")).catch(() => {
+        byId("bag-delivery-fee").textContent = "Уточним при оформлении";
+      });
+    }
   }
 
   byId("bag-open").addEventListener("click", openBag);
@@ -524,8 +541,9 @@
     event.preventDefault();
     if (sendingOrder || !cart.size || cartHasUnavailableItems() || !checkoutForm.reportValidity()) return;
     const { consentVersion, ...customer } = Object.fromEntries(new FormData(checkoutForm));
+    const subtotal = Math.round(cartTotal() * 100);
     let deliveryInfo;
-    try { deliveryInfo = delivery?.order(Math.round(cartTotal() * 100)); }
+    try { deliveryInfo = delivery?.order(subtotal); }
     catch (error) { showCheckoutError(error.message); return; }
     if (demoCheckout) {
       if (!demoOrders) {
@@ -559,7 +577,7 @@
       return;
     }
     const items = [...cart].map(([id, quantity]) => ({ id, quantity }));
-    const quotedTotalKopecks = checkoutTotalKopecks();
+    const quotedTotalKopecks = subtotal + (delivery?.fee(subtotal) ?? 0);
     const payload = JSON.stringify({ customer, items, quotedTotalKopecks, consentVersion, delivery: deliveryInfo });
     if (orderAttempt?.payload !== payload) orderAttempt = { payload, id: crypto.randomUUID() };
     showCheckoutError();
